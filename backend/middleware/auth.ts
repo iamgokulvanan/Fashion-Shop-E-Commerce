@@ -23,7 +23,11 @@ export function signAuthToken(user: PublicUser): string {
   );
 }
 
-export function verifyToken(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export async function verifyToken(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   const header = req.headers.authorization || '';
   if (!header.startsWith('Bearer ')) {
     sendError(res, 401, 'Authentication required. Please sign in.');
@@ -38,7 +42,7 @@ export function verifyToken(req: AuthenticatedRequest, res: Response, next: Next
 
   try {
     const decoded = jwt.verify(token, env.jwtSecret) as JwtPayloadShape;
-    const user = storeService.findUserById(decoded.sub);
+    const user = await storeService.findUserById(decoded.sub);
     if (!user) {
       sendError(res, 401, 'Account associated with this session no longer exists.');
       return;

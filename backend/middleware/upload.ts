@@ -1,13 +1,25 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import multer from 'multer';
 
-export const UPLOADS_DIR = path.resolve(process.cwd(), 'backend/uploads');
+// Serverless deployments (Vercel) have a read-only filesystem except /tmp
+export const UPLOADS_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'fashionhub-uploads')
+  : path.resolve(process.cwd(), 'backend/uploads');
 
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+function ensureUploadsDir(): void {
+  try {
+    if (!fs.existsSync(UPLOADS_DIR)) {
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    }
+  } catch {
+    // Directory creation will be retried on upload if needed
+  }
 }
+
+ensureUploadsDir();
 
 const ALLOWED_MIME_TYPES = new Map<string, string>([
   ['image/jpeg', '.jpg'],
@@ -18,9 +30,7 @@ const ALLOWED_MIME_TYPES = new Map<string, string>([
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    if (!fs.existsSync(UPLOADS_DIR)) {
-      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-    }
+    ensureUploadsDir();
     cb(null, UPLOADS_DIR);
   },
   filename: (_req, file, cb) => {

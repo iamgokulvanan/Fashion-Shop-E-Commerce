@@ -4,10 +4,12 @@ import { storeService } from '../services/storeService';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 import { updateOrderStatus } from './orderController';
 
-export function getDashboardStats(_req: AuthenticatedRequest, res: Response): void {
-  const orders = storeService.listOrders();
-  const products = storeService.listProducts();
-  const users = storeService.listUsers();
+export async function getDashboardStats(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  const [orders, products, users] = await Promise.all([
+    storeService.listOrders(),
+    storeService.listProducts(),
+    storeService.listUsers(),
+  ]);
 
   const nonCancelled = orders.filter((o) => o.orderStatus !== 'cancelled');
   const paidOrders = orders.filter((o) => o.paymentStatus === 'paid');
@@ -28,25 +30,25 @@ export function getDashboardStats(_req: AuthenticatedRequest, res: Response): vo
   });
 }
 
-export function getAdminUsers(_req: AuthenticatedRequest, res: Response): void {
-  sendSuccess(res, 200, 'Users loaded.', storeService.listUsers());
+export async function getAdminUsers(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  sendSuccess(res, 200, 'Users loaded.', await storeService.listUsers());
 }
 
-export function getAdminOrders(_req: AuthenticatedRequest, res: Response): void {
-  sendSuccess(res, 200, 'Orders loaded.', storeService.listOrders());
+export async function getAdminOrders(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  sendSuccess(res, 200, 'Orders loaded.', await storeService.listOrders());
 }
 
-export function getAdminProducts(_req: AuthenticatedRequest, res: Response): void {
-  sendSuccess(res, 200, 'Products loaded.', storeService.listProducts());
+export async function getAdminProducts(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  sendSuccess(res, 200, 'Products loaded.', await storeService.listProducts());
 }
 
-export function deleteAdminUser(req: AuthenticatedRequest, res: Response): void {
+export async function deleteAdminUser(req: AuthenticatedRequest, res: Response): Promise<void> {
   const targetId = req.params.id;
   if (req.user && req.user.id === targetId) {
     sendError(res, 400, 'Administrators cannot delete their own active account.');
     return;
   }
-  const deleted = storeService.deleteUser(targetId);
+  const deleted = await storeService.deleteUser(targetId);
   if (!deleted) {
     sendError(res, 404, 'User not found.');
     return;

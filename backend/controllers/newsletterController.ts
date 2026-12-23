@@ -3,9 +3,9 @@ import { storeService } from '../services/storeService';
 import { sendSuccess } from '../utils/apiResponse';
 import { sanitizeString } from '../utils/security';
 
-export function subscribeNewsletter(req: Request, res: Response): void {
+export async function subscribeNewsletter(req: Request, res: Response): Promise<void> {
   const email = sanitizeString(req.body.email, 160).toLowerCase();
-  const { record, alreadySubscribed } = storeService.subscribeNewsletter(email);
+  const { record, alreadySubscribed } = await storeService.subscribeNewsletter(email);
   sendSuccess(
     res,
     alreadySubscribed ? 200 : 201,

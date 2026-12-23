@@ -11,11 +11,31 @@ import type {
   User,
 } from '../types';
 
-// Keep JWT token strictly in JS memory rather than localStorage/sessionStorage
-let authToken: string | null = null;
+const TOKEN_STORAGE_KEY = 'fashionhub_token';
+
+function readStoredToken(): string | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+let authToken: string | null = readStoredToken();
 
 export function setAuthToken(token: string | null): void {
   authToken = token;
+  try {
+    if (typeof window !== 'undefined') {
+      if (token) {
+        window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      } else {
+        window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Storage unavailable (e.g. strict private browsing); fall back to in-memory token
+  }
 }
 
 export function getAuthToken(): string | null {
@@ -46,14 +66,27 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<Enve
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError('Unable to reach server. Please check your connection and try again.', 0);
+  }
 
-  const payload = (await res.json().catch(() => ({}))) as Partial<Envelope<T>>;
+  const contentType = res.headers.get('content-type') || '';
+  const payload = contentType.includes('application/json')
+    ? ((await res.json().catch(() => ({}))) as Partial<Envelope<T>>)
+    : {};
+
   if (!res.ok || payload.success === false) {
-    throw new ApiError(payload.message || 'Request failed. Please try again.', res.status);
+    const fallbackMsg =
+      res.status === 404
+        ? 'API endpoint unavailable. Please verify backend deployment.'
+        : 'Request failed. Please try again.';
+    throw new ApiError(payload.message || fallbackMsg, res.status);
   }
   return payload as Envelope<T>;
 }

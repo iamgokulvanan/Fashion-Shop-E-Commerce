@@ -17,7 +17,8 @@ const router = Router();
 router.get('/health', (_req, res) => {
   sendSuccess(res, 200, 'FashionHub API is healthy.', {
     status: 'ok',
-    database: isMongoConnected() ? 'mongodb' : 'local-persistent',
+    database: isMongoConnected() ? 'mongodb-atlas' : 'local-fallback',
+    persistentDb: isMongoConnected(),
     payments: env.razorpay.isLiveConfigured ? 'razorpay-live' : 'razorpay-sandbox',
     media: env.isCloudinaryConfigured ? 'cloudinary' : 'local-uploads',
   });

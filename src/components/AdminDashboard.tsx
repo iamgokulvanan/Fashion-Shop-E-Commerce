@@ -226,7 +226,7 @@ export function AdminDashboard() {
                   </p>
                 ) : (
                   <div className="overflow-x-auto border border-stone-200 rounded-[14px]">
-                    <table className="w-full text-sm text-left">
+                    <table className="w-full min-w-[560px] text-sm text-left">
                       <thead className="bg-[#f8f5f1] text-xs font-semibold text-stone-600">
                         <tr>
                           <th className="px-4 py-3">Order</th>
@@ -372,7 +372,7 @@ export function AdminDashboard() {
               </form>
 
               <div className="lg:col-span-2 overflow-x-auto border border-stone-200 rounded-[14px]">
-                <table className="w-full text-sm text-left">
+                <table className="w-full min-w-[560px] text-sm text-left">
                   <thead className="bg-[#f8f5f1] text-xs font-semibold text-stone-600">
                     <tr>
                       <th className="px-4 py-3">Product</th>
@@ -425,7 +425,7 @@ export function AdminDashboard() {
               {orders.length === 0 ? (
                 <p className="py-12 text-center text-sm text-stone-500">No orders yet.</p>
               ) : (
-                <table className="w-full text-sm text-left">
+                <table className="w-full min-w-[560px] text-sm text-left">
                   <thead className="bg-[#f8f5f1] text-xs font-semibold text-stone-600">
                     <tr>
                       <th className="px-4 py-3">Order</th>
@@ -474,7 +474,7 @@ export function AdminDashboard() {
 
           {tab === 'users' && (
             <div className="overflow-x-auto border border-stone-200 rounded-[14px]">
-              <table className="w-full text-sm text-left">
+              <table className="w-full min-w-[560px] text-sm text-left">
                 <thead className="bg-[#f8f5f1] text-xs font-semibold text-stone-600">
                   <tr>
                     <th className="px-4 py-3">Name</th>

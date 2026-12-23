@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, setAuthToken } from '../services/api';
+import { api, getAuthToken, setAuthToken } from '../services/api';
 import type {
   ActivePage,
   CartItem,
@@ -136,6 +136,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshCatalog();
   }, [refreshCatalog]);
+
+  // Restore saved authenticated session across page refreshes
+  useEffect(() => {
+    const savedToken = getAuthToken();
+    if (!savedToken) return;
+
+    let active = true;
+    api
+      .getProfile()
+      .then(async (res) => {
+        if (!active) return;
+        setUser(res.data.user);
+        try {
+          const [cartRes, wlRes] = await Promise.all([api.getCart(), api.getWishlist()]);
+          if (!active) return;
+          setCart(cartRes.data);
+          setWishlistIds(wlRes.data.productIds);
+        } catch {
+          // Leave default empty cart/wishlist if secondary load fails
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthToken(null);
+        setUser(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const wishlistProducts = products.filter((p) => wishlistIds.includes(p.id));
 

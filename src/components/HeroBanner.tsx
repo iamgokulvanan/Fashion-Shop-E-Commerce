@@ -67,7 +67,17 @@ export function HeroBanner() {
           className="absolute -top-20 right-[18%] w-[320px] h-[320px] rounded-full bg-[#ebd8be]/50 pointer-events-none"
         />
 
-        {/* Hero Photography right side */}
+        {/* Hero Photography right side (desktop + subtle mobile editorial overlay) */}
+        <div className="md:hidden absolute inset-0 pointer-events-none opacity-25">
+          <img
+            src="/assets/fashionhub/hero-models.jpg"
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-top"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#f4e9dc] via-[#f4e9dc]/85 to-[#f4e9dc]/45" />
+        </div>
         <div className="hidden md:block absolute inset-y-0 right-0 lg:right-[11%] w-[56%] lg:w-[49%] pointer-events-none">
           <img
             src="/assets/fashionhub/hero-models.jpg"
@@ -87,7 +97,7 @@ export function HeroBanner() {
           </div>
 
           <h1
-            className="font-display text-[34px] sm:text-[44px] lg:text-[50px] font-bold leading-[1.05] tracking-[-0.02em] text-[#141210]"
+            className="font-display text-[30px] sm:text-[44px] lg:text-[50px] font-bold leading-[1.06] tracking-[-0.02em] text-[#141210]"
             style={{ textWrap: 'balance' }}
           >
             {slide.titleLead}

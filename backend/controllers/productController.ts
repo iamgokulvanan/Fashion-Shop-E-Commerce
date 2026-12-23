@@ -27,7 +27,7 @@ function parseStringArray(input: unknown, fallback: string[] = []): string[] {
   return fallback;
 }
 
-export function listProducts(req: Request, res: Response): void {
+export async function listProducts(req: Request, res: Response): Promise<void> {
   const query = sanitizeString(req.query.search || req.query.q, 120).toLowerCase();
   const category = sanitizeString(req.query.category, 60).toLowerCase();
   const size = sanitizeString(req.query.size, 30).toLowerCase();
@@ -39,7 +39,7 @@ export function listProducts(req: Request, res: Response): void {
   const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
   const limit = Math.min(48, Math.max(1, parseInt(String(req.query.limit || '12'), 10) || 12));
 
-  let items = [...storeService.listProducts()];
+  let items = [...(await storeService.listProducts())];
 
   if (query) {
     items = items.filter(
@@ -93,7 +93,11 @@ export function listProducts(req: Request, res: Response): void {
       items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       break;
     default:
-      items.sort((a, b) => Number(Boolean(b.trending)) - Number(Boolean(a.trending)) || b.reviewCount - a.reviewCount);
+      items.sort(
+        (a, b) =>
+          Number(Boolean(b.trending)) - Number(Boolean(a.trending)) ||
+          b.reviewCount - a.reviewCount
+      );
       break;
   }
 
@@ -110,23 +114,23 @@ export function listProducts(req: Request, res: Response): void {
   });
 }
 
-export function searchProducts(req: Request, res: Response): void {
+export async function searchProducts(req: Request, res: Response): Promise<void> {
   req.query.search = req.query.q || req.query.search || '';
-  listProducts(req, res);
+  await listProducts(req, res);
 }
 
-export function getProductsByCategory(req: Request, res: Response): void {
+export async function getProductsByCategory(req: Request, res: Response): Promise<void> {
   req.query.category = req.params.category;
-  listProducts(req, res);
+  await listProducts(req, res);
 }
 
-export function getProductById(req: Request, res: Response): void {
-  const product = storeService.findProductById(req.params.id);
+export async function getProductById(req: Request, res: Response): Promise<void> {
+  const product = await storeService.findProductById(req.params.id);
   if (!product) {
     sendError(res, 404, 'Product not found.');
     return;
   }
-  const reviews = storeService.listReviewsByProduct(product.id);
+  const reviews = await storeService.listReviewsByProduct(product.id);
   sendSuccess(res, 200, 'Product retrieved.', { ...product, reviews });
 }
 
@@ -137,7 +141,9 @@ export async function createProduct(req: Request, res: Response): Promise<void> 
   const brand = sanitizeString(req.body.brand, 80) || 'FashionHub Studio';
   const price = Number(req.body.price);
   const discountPrice =
-    req.body.discountPrice !== undefined && req.body.discountPrice !== '' && req.body.discountPrice !== null
+    req.body.discountPrice !== undefined &&
+    req.body.discountPrice !== '' &&
+    req.body.discountPrice !== null
       ? Number(req.body.discountPrice)
       : null;
   const stock = Math.max(0, Math.floor(Number(req.body.stock) || 0));
@@ -159,7 +165,7 @@ export async function createProduct(req: Request, res: Response): Promise<void> 
   const bodyImages = parseStringArray(req.body.images).filter(isValidSafeUrl);
   const images = uploadedImages.length > 0 ? [...uploadedImages, ...bodyImages] : bodyImages;
 
-  const product = storeService.createProduct({
+  const product = await storeService.createProduct({
     name,
     description,
     price,
@@ -178,7 +184,7 @@ export async function createProduct(req: Request, res: Response): Promise<void> 
 }
 
 export async function updateProduct(req: Request, res: Response): Promise<void> {
-  const existing = storeService.findProductById(req.params.id);
+  const existing = await storeService.findProductById(req.params.id);
   if (!existing) {
     sendError(res, 404, 'Product not found.');
     return;
@@ -186,8 +192,10 @@ export async function updateProduct(req: Request, res: Response): Promise<void> 
 
   const patch: Record<string, unknown> = {};
   if (req.body.name !== undefined) patch.name = sanitizeString(req.body.name, 140);
-  if (req.body.description !== undefined) patch.description = sanitizeString(req.body.description, 2000);
-  if (req.body.category !== undefined) patch.category = sanitizeString(req.body.category, 60).toLowerCase();
+  if (req.body.description !== undefined)
+    patch.description = sanitizeString(req.body.description, 2000);
+  if (req.body.category !== undefined)
+    patch.category = sanitizeString(req.body.category, 60).toLowerCase();
   if (req.body.brand !== undefined) patch.brand = sanitizeString(req.body.brand, 80);
   if (req.body.price !== undefined) patch.price = Number(req.body.price);
   if (req.body.discountPrice !== undefined) {
@@ -196,15 +204,21 @@ export async function updateProduct(req: Request, res: Response): Promise<void> 
         ? null
         : Number(req.body.discountPrice);
   }
-  if (req.body.stock !== undefined) patch.stock = Math.max(0, Math.floor(Number(req.body.stock)));
+  if (req.body.stock !== undefined)
+    patch.stock = Math.max(0, Math.floor(Number(req.body.stock)));
   if (req.body.sizes !== undefined) patch.sizes = parseStringArray(req.body.sizes, existing.sizes);
-  if (req.body.colors !== undefined) patch.colors = parseStringArray(req.body.colors, existing.colors);
-  if (req.body.featured !== undefined) patch.featured = req.body.featured === true || req.body.featured === 'true';
-  if (req.body.trending !== undefined) patch.trending = req.body.trending === true || req.body.trending === 'true';
+  if (req.body.colors !== undefined)
+    patch.colors = parseStringArray(req.body.colors, existing.colors);
+  if (req.body.featured !== undefined)
+    patch.featured = req.body.featured === true || req.body.featured === 'true';
+  if (req.body.trending !== undefined)
+    patch.trending = req.body.trending === true || req.body.trending === 'true';
 
   const finalPrice = typeof patch.price === 'number' ? patch.price : existing.price;
   const finalDiscount =
-    patch.discountPrice !== undefined ? (patch.discountPrice as number | null) : existing.discountPrice;
+    patch.discountPrice !== undefined
+      ? (patch.discountPrice as number | null)
+      : existing.discountPrice;
   if (typeof finalDiscount === 'number' && finalDiscount >= finalPrice) {
     sendError(res, 400, 'Discount price must be less than the regular price.');
     return;
@@ -223,12 +237,12 @@ export async function updateProduct(req: Request, res: Response): Promise<void> 
     if (parsed.length > 0) patch.images = parsed;
   }
 
-  const updated = storeService.updateProduct(req.params.id, patch);
+  const updated = await storeService.updateProduct(req.params.id, patch);
   sendSuccess(res, 200, 'Product updated successfully.', updated);
 }
 
-export function deleteProduct(req: Request, res: Response): void {
-  const deleted = storeService.deleteProduct(req.params.id);
+export async function deleteProduct(req: Request, res: Response): Promise<void> {
+  const deleted = await storeService.deleteProduct(req.params.id);
   if (!deleted) {
     sendError(res, 404, 'Product not found.');
     return;

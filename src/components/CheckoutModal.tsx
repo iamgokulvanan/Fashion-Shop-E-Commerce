@@ -123,7 +123,7 @@ export function CheckoutModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Checkout"
@@ -131,7 +131,7 @@ export function CheckoutModal() {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="bg-white rounded-[20px] max-w-[680px] w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div className="bg-white rounded-t-[24px] sm:rounded-[20px] max-w-[680px] w-full max-h-[92dvh] overflow-y-auto shadow-2xl">
         <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between sticky top-0 bg-white z-10">
           <h2 className="font-display text-xl font-bold text-[#191716]">
             {confirmedOrder ? 'Order Confirmed' : pendingPayment ? 'Complete Razorpay Payment' : 'Checkout'}
@@ -146,7 +146,7 @@ export function CheckoutModal() {
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {confirmedOrder ? (
             <div className="text-center py-6 space-y-4">
               <CheckCircle2 className="w-14 h-14 text-[#1f8a4c] mx-auto" strokeWidth={1.6} />
@@ -257,16 +257,18 @@ export function CheckoutModal() {
                     required
                     value={shipping.fullName}
                     onChange={(e) => setShipping({ ...shipping, fullName: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                    className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                   />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-stone-700 block mb-1">Phone Number</label>
                   <input
+                    type="tel"
+                    inputMode="tel"
                     required
                     value={shipping.phone}
                     onChange={(e) => setShipping({ ...shipping, phone: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                    className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -275,7 +277,7 @@ export function CheckoutModal() {
                     required
                     value={shipping.street}
                     onChange={(e) => setShipping({ ...shipping, street: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                    className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                   />
                 </div>
                 <div>
@@ -284,7 +286,7 @@ export function CheckoutModal() {
                     required
                     value={shipping.city}
                     onChange={(e) => setShipping({ ...shipping, city: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                    className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                   />
                 </div>
                 <div>
@@ -293,16 +295,17 @@ export function CheckoutModal() {
                     required
                     value={shipping.state}
                     onChange={(e) => setShipping({ ...shipping, state: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                    className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                   />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-stone-700 block mb-1">Postal Code</label>
                   <input
+                    inputMode="numeric"
                     required
                     value={shipping.postalCode}
                     onChange={(e) => setShipping({ ...shipping, postalCode: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                    className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                   />
                 </div>
                 <div>
@@ -311,7 +314,7 @@ export function CheckoutModal() {
                     required
                     value={shipping.country}
                     onChange={(e) => setShipping({ ...shipping, country: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                    className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                   />
                 </div>
               </div>

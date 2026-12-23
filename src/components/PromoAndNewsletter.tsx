@@ -117,7 +117,7 @@ export function NewsletterFooter() {
 
           <form
             onSubmit={handleSubscribe}
-            className="w-full lg:w-[460px] flex items-center bg-white rounded-[10px] overflow-hidden p-0.5"
+            className="w-full lg:w-[460px] flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-0 bg-white rounded-[12px] sm:rounded-[10px] overflow-hidden p-1 sm:p-0.5"
           >
             <input
               type="email"
@@ -126,12 +126,12 @@ export function NewsletterFooter() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email address"
               aria-label="Email address for newsletter"
-              className="flex-1 h-10 px-4 text-[13.5px] text-[#191716] placeholder:text-stone-400 focus:outline-none min-w-0"
+              className="flex-1 h-11 sm:h-10 px-4 text-base sm:text-[13.5px] text-[#191716] placeholder:text-stone-400 focus:outline-none min-w-0"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="h-10 px-6 rounded-[8px] bg-[#b98a4b] hover:bg-[#a67a3f] disabled:opacity-60 text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0"
+              className="h-11 sm:h-10 px-6 rounded-[8px] bg-[#b98a4b] hover:bg-[#a67a3f] disabled:opacity-60 text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               {submitting ? 'Joining...' : 'Subscribe'}
             </button>

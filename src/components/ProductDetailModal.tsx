@@ -109,7 +109,7 @@ export function ProductDetailModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={product ? product.name : 'Product details'}
@@ -117,7 +117,7 @@ export function ProductDetailModal() {
         if (e.target === e.currentTarget) closeProduct();
       }}
     >
-      <div className="bg-white rounded-[20px] max-w-[920px] w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div className="bg-white rounded-t-[24px] sm:rounded-[20px] max-w-[920px] w-full max-h-[92dvh] overflow-y-auto shadow-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-white/95 backdrop-blur border-b border-stone-200/80">
           <span className="text-xs font-medium text-stone-500">
             {product ? `${product.brand} · ${product.category}` : 'Product Details'}
@@ -135,7 +135,7 @@ export function ProductDetailModal() {
         {loading || !product ? (
           <div className="p-12 text-center text-stone-500 text-sm">Loading product details...</div>
         ) : (
-          <div className="p-6 sm:p-8 space-y-8">
+          <div className="p-5 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-7 sm:space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
               {/* Product Gallery */}
               <div className="relative aspect-[4/3.6] rounded-[16px] overflow-hidden bg-[#f4f2ef]">
@@ -343,7 +343,7 @@ export function ProductDetailModal() {
                   onChange={(e) => setReviewComment(e.target.value)}
                   placeholder="How does it fit and feel?"
                   aria-label="Review comment"
-                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#191716] focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base sm:text-sm text-[#191716] focus:outline-none focus:ring-2 focus:ring-[#b98a4b]"
                 />
                 <button
                   type="submit"

@@ -119,7 +119,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur border-b border-stone-200/70">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-[62px] flex items-center justify-between gap-4 lg:gap-8">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-[60px] sm:h-[62px] flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
         {/* Brand */}
         <button
           type="button"
@@ -127,11 +127,11 @@ export function Header() {
             setActivePage('home');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="flex items-center gap-2 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b] rounded-md"
+          className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b] rounded-md"
           aria-label="FashionHub Home"
         >
           <HangerLogo />
-          <span className="font-display text-[22px] font-bold tracking-tight text-[#191716]">
+          <span className="font-display text-[19px] sm:text-[22px] font-bold tracking-tight text-[#191716]">
             Fashion<span className="text-[#b98a4b]">Hub</span>
           </span>
         </button>
@@ -268,17 +268,54 @@ export function Header() {
               </button>
             ))}
           </div>
-          {user?.role === 'admin' && (
-            <button
-              type="button"
-              onClick={() => {
-                setActivePage('admin');
-                setMobileMenuOpen(false);
-              }}
-              className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold bg-[#191716] text-white"
-            >
-              Admin Dashboard
-            </button>
+          {user ? (
+            <div className="flex gap-2 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={() => {
+                  openAuth('profile');
+                  setMobileMenuOpen(false);
+                }}
+                className="flex-1 text-center px-3 py-2.5 rounded-full text-sm font-semibold bg-[#f5f3f0] text-[#191716]"
+              >
+                My Account
+              </button>
+              {user.role === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePage('admin');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex-1 text-center px-3 py-2.5 rounded-full text-sm font-semibold bg-[#191716] text-white"
+                >
+                  Admin
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex gap-2 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={() => {
+                  openAuth('login');
+                  setMobileMenuOpen(false);
+                }}
+                className="flex-1 text-center px-3 py-2.5 rounded-full text-sm font-semibold bg-[#191716] text-white"
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openAuth('register');
+                  setMobileMenuOpen(false);
+                }}
+                className="flex-1 text-center px-3 py-2.5 rounded-full text-sm font-semibold border border-stone-300 text-[#191716]"
+              >
+                Sign Up
+              </button>
+            </div>
           )}
         </div>
       )}

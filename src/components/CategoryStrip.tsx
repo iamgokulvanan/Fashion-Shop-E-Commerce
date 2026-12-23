@@ -76,13 +76,13 @@ export function CategoryStrip() {
       aria-label="Shop by category"
       className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1"
     >
-      <div className="flex items-start justify-between gap-3 overflow-x-auto no-scrollbar pb-1">
+      <div className="flex items-start justify-between gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1">
         {items.map((item) => (
           <button
             key={item.label}
             type="button"
             onClick={() => navigateToShop({ category: item.slug, offers: Boolean(item.offers) })}
-            className="group flex flex-col items-center gap-1.5 min-w-[74px] flex-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b] rounded-xl py-0.5"
+            className="group snap-start flex flex-col items-center gap-1.5 min-w-[68px] sm:min-w-[74px] flex-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b] rounded-xl py-0.5"
           >
             <span className="w-[58px] h-[58px] sm:w-[62px] sm:h-[62px] rounded-full bg-[#f6f2ed] text-[#191716] flex items-center justify-center group-hover:bg-[#ece3d6] group-hover:-translate-y-0.5 transition-all duration-200">
               {item.icon}

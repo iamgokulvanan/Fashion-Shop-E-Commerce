@@ -26,7 +26,7 @@ export function WishlistDrawer() {
         if (e.target === e.currentTarget) setWishlistOpen(false);
       }}
     >
-      <div className="w-full max-w-[400px] bg-white h-full flex flex-col shadow-2xl">
+      <div className="w-full max-w-[400px] bg-white h-[100dvh] flex flex-col shadow-2xl pb-[env(safe-area-inset-bottom)]">
         <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
           <div>
             <h2 className="font-display text-xl font-bold text-[#191716]">Saved Wishlist</h2>

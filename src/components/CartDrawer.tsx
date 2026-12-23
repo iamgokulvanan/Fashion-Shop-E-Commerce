@@ -29,7 +29,7 @@ export function CartDrawer() {
         if (e.target === e.currentTarget) setCartOpen(false);
       }}
     >
-      <div className="w-full max-w-[420px] bg-white h-full flex flex-col shadow-2xl">
+      <div className="w-full max-w-[420px] bg-white h-[100dvh] flex flex-col shadow-2xl">
         <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
           <div>
             <h2 className="font-display text-xl font-bold text-[#191716]">Your Bag</h2>
@@ -159,7 +159,7 @@ export function CartDrawer() {
 
         {/* Summary footer */}
         {cart.items.length > 0 && (
-          <div className="px-6 py-5 border-t border-stone-200 bg-white space-y-3">
+          <div className="px-5 sm:px-6 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-stone-200 bg-white space-y-3">
             <div className="space-y-1.5 text-sm tabular-nums">
               <div className="flex justify-between text-stone-600">
                 <span>Subtotal</span>

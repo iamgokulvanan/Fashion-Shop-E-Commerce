@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import fs from 'fs';
 import helmet from 'helmet';
+import { connectDatabase } from './config/db';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiLimiter } from './middleware/rateLimiter';
@@ -35,7 +36,11 @@ export function createApiApp(): express.Express {
     cors({
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        if (allowedOrigins.has(origin) || origin.endsWith('.run.app')) {
+        if (
+          allowedOrigins.has(origin) ||
+          origin.endsWith('.run.app') ||
+          origin.endsWith('.vercel.app')
+        ) {
           return callback(null, true);
         }
         return callback(null, false);
@@ -66,6 +71,16 @@ export function createApiApp(): express.Express {
     }
     if (req.query && typeof req.query === 'object') {
       req.query = stripMongoOperators(req.query);
+    }
+    next();
+  });
+
+  // Ensure MongoDB connection is established on serverless cold starts
+  app.use('/api', async (_req, _res, next) => {
+    try {
+      await connectDatabase();
+    } catch {
+      // Fallback store handles requests when MongoDB is unconfigured/unreachable
     }
     next();
   });

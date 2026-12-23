@@ -12,7 +12,7 @@ router.post(
   authLimiter,
   [
     body('name').trim().isLength({ min: 2, max: 100 }).withMessage('Name must be between 2 and 100 characters.'),
-    body('email').trim().isEmail().normalizeEmail().withMessage('Please provide a valid email address.'),
+    body('email').trim().isEmail().toLowerCase().withMessage('Please provide a valid email address.'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters long.'),
     body('phone').optional().trim().isLength({ max: 24 }),
     body('address').optional().trim().isLength({ max: 300 }),
@@ -25,7 +25,7 @@ router.post(
   '/login',
   authLimiter,
   [
-    body('email').trim().isEmail().normalizeEmail().withMessage('Please provide a valid email address.'),
+    body('email').trim().isEmail().toLowerCase().withMessage('Please provide a valid email address.'),
     body('password').notEmpty().withMessage('Password is required.'),
   ],
   validateRequest,
@@ -49,7 +49,7 @@ router.put(
 router.post(
   '/forgot-password',
   authLimiter,
-  [body('email').trim().isEmail().normalizeEmail().withMessage('Please provide a valid email address.')],
+  [body('email').trim().isEmail().toLowerCase().withMessage('Please provide a valid email address.')],
   validateRequest,
   authController.forgotPassword
 );
@@ -72,7 +72,7 @@ router.post(
   authLimiter,
   [
     body('name').optional().trim().isLength({ min: 2, max: 100 }),
-    body('email').trim().isEmail().normalizeEmail().withMessage('Please provide a valid admin email.'),
+    body('email').trim().isEmail().toLowerCase().withMessage('Please provide a valid admin email.'),
     body('password').isLength({ min: 8 }).withMessage('Admin password must be at least 8 characters.'),
   ],
   validateRequest,

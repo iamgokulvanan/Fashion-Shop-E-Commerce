@@ -15,9 +15,9 @@ const ALLOWED_STATUSES: OrderStatus[] = [
   'cancelled',
 ];
 
-export function createOrder(req: AuthenticatedRequest, res: Response): void {
+export async function createOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user!.id;
-  const cart = storeService.getOrCreateCart(userId);
+  const cart = await storeService.getOrCreateCart(userId);
 
   if (cart.products.length === 0) {
     sendError(res, 400, 'Your cart is empty. Add products before placing an order.');
@@ -37,7 +37,7 @@ export function createOrder(req: AuthenticatedRequest, res: Response): void {
   const paymentMethod: PaymentMethod = req.body.paymentMethod === 'cod' ? 'cod' : 'razorpay';
 
   // Server-authoritative recalculation from stored product catalog prices and stock
-  const productMap = storeService.getProductMap();
+  const productMap = await storeService.getProductMap();
   const calculated = calculateCartTotals(cart.products, productMap);
 
   if (calculated.items.length === 0) {
@@ -52,7 +52,7 @@ export function createOrder(req: AuthenticatedRequest, res: Response): void {
     }
   }
 
-  const order = storeService.createOrder({
+  const order = await storeService.createOrder({
     userId,
     products: calculated.items.map((i) => ({
       productId: i.productId,
@@ -69,7 +69,7 @@ export function createOrder(req: AuthenticatedRequest, res: Response): void {
     shippingFee: calculated.shippingFee,
     totalAmount: calculated.totalAmount,
     paymentMethod,
-    paymentStatus: paymentMethod === 'cod' ? 'pending' : 'pending',
+    paymentStatus: 'pending',
     orderStatus: paymentMethod === 'cod' ? 'confirmed' : 'pending',
     razorpayOrderId: null,
     razorpayPaymentId: null,
@@ -77,26 +77,26 @@ export function createOrder(req: AuthenticatedRequest, res: Response): void {
   });
 
   if (paymentMethod === 'cod') {
-    const stockResult = storeService.deductStockForOrder(order);
+    const stockResult = await storeService.deductStockForOrder(order);
     if (!stockResult.ok) {
-      storeService.updateOrder(order.id, { orderStatus: 'cancelled' });
+      await storeService.updateOrder(order.id, { orderStatus: 'cancelled' });
       sendError(res, 409, `Insufficient stock for "${stockResult.missingItem}".`);
       return;
     }
     cart.products = [];
-    storeService.saveCart(cart);
+    await storeService.saveCart(cart);
   }
 
   sendSuccess(res, 201, 'Order created successfully.', order);
 }
 
-export function getMyOrders(req: AuthenticatedRequest, res: Response): void {
-  const orders = storeService.listOrdersByUser(req.user!.id);
+export async function getMyOrders(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const orders = await storeService.listOrdersByUser(req.user!.id);
   sendSuccess(res, 200, 'Orders loaded.', orders);
 }
 
-export function getOrderById(req: AuthenticatedRequest, res: Response): void {
-  const order = storeService.findOrderById(req.params.id);
+export async function getOrderById(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const order = await storeService.findOrderById(req.params.id);
   if (!order) {
     sendError(res, 404, 'Order not found.');
     return;
@@ -108,37 +108,37 @@ export function getOrderById(req: AuthenticatedRequest, res: Response): void {
   sendSuccess(res, 200, 'Order retrieved.', order);
 }
 
-export function listAllOrders(_req: AuthenticatedRequest, res: Response): void {
-  const orders = storeService.listOrders();
+export async function listAllOrders(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  const orders = await storeService.listOrders();
   sendSuccess(res, 200, 'All orders retrieved.', orders);
 }
 
-export function updateOrderStatus(req: AuthenticatedRequest, res: Response): void {
+export async function updateOrderStatus(req: AuthenticatedRequest, res: Response): Promise<void> {
   const status = sanitizeString(req.body.status || req.body.orderStatus, 30) as OrderStatus;
   if (!ALLOWED_STATUSES.includes(status)) {
     sendError(res, 400, `Invalid order status. Allowed values: ${ALLOWED_STATUSES.join(', ')}.`);
     return;
   }
 
-  const order = storeService.findOrderById(req.params.id);
+  const order = await storeService.findOrderById(req.params.id);
   if (!order) {
     sendError(res, 404, 'Order not found.');
     return;
   }
 
   if (status === 'cancelled' && order.orderStatus !== 'cancelled') {
-    storeService.restoreStockForOrder(order);
+    await storeService.restoreStockForOrder(order);
   }
 
-  const updated = storeService.updateOrder(order.id, {
+  const updated = await storeService.updateOrder(order.id, {
     orderStatus: status,
     ...(status === 'delivered' && order.paymentMethod === 'cod' ? { paymentStatus: 'paid' } : {}),
   });
   sendSuccess(res, 200, 'Order status updated.', updated);
 }
 
-export function cancelOrder(req: AuthenticatedRequest, res: Response): void {
-  const order = storeService.findOrderById(req.params.id);
+export async function cancelOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const order = await storeService.findOrderById(req.params.id);
   if (!order) {
     sendError(res, 404, 'Order not found.');
     return;
@@ -156,8 +156,8 @@ export function cancelOrder(req: AuthenticatedRequest, res: Response): void {
     return;
   }
 
-  storeService.restoreStockForOrder(order);
-  const updated = storeService.updateOrder(order.id, {
+  await storeService.restoreStockForOrder(order);
+  const updated = await storeService.updateOrder(order.id, {
     orderStatus: 'cancelled',
     ...(order.paymentStatus === 'paid' ? { paymentStatus: 'refunded' } : {}),
   });

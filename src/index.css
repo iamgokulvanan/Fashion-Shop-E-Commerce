@@ -12,11 +12,17 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
     color: #1c1917;
     background-color: #ffffff;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .font-display {
@@ -38,4 +44,8 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.safe-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

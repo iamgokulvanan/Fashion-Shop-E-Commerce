@@ -78,34 +78,34 @@ export function ProductCard({ product }: ProductCardProps) {
       </div>
 
       {/* Product Info */}
-      <div className="p-3 flex flex-col flex-1 justify-between gap-2">
+      <div className="p-2.5 sm:p-3 flex flex-col flex-1 justify-between gap-2">
         <div>
           <button
             type="button"
             onClick={() => openProduct(product.id)}
             className="text-left w-full focus:outline-none focus-visible:underline"
           >
-            <h3 className="text-[13.5px] font-semibold text-[#191716] leading-snug truncate">
+            <h3 className="text-[13px] sm:text-[13.5px] font-semibold text-[#191716] leading-snug truncate">
               {product.name}
             </h3>
           </button>
 
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <div className="flex flex-col">
-              <div className="flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-[14px] font-bold text-[#191716]">
+          <div className="mt-1 flex items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-baseline gap-1 sm:gap-1.5 tabular-nums flex-wrap">
+                <span className="text-[13.5px] sm:text-[14px] font-bold text-[#191716]">
                   {formatINR(effectivePrice)}
                 </span>
                 {discountPct > 0 && (
-                  <span className="text-[12px] text-stone-400 line-through">
+                  <span className="text-[11px] sm:text-[12px] text-stone-400 line-through">
                     {formatINR(product.price)}
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 flex items-center gap-1 text-[11.5px] text-stone-600 tabular-nums">
-                <Star className="w-3 h-3 fill-[#d99326] text-[#d99326]" aria-hidden="true" />
+              <div className="mt-0.5 flex items-center gap-1 text-[11px] sm:text-[11.5px] text-stone-600 tabular-nums">
+                <Star className="w-3 h-3 fill-[#d99326] text-[#d99326] shrink-0" aria-hidden="true" />
                 <span className="font-semibold text-[#191716]">{product.rating.toFixed(1)}</span>
-                <span className="text-stone-400">({formatReviewCount(product.reviewCount)})</span>
+                <span className="text-stone-400 truncate">({formatReviewCount(product.reviewCount)})</span>
               </div>
             </div>
 
@@ -114,9 +114,9 @@ export function ProductCard({ product }: ProductCardProps) {
               disabled={product.stock <= 0}
               onClick={() => addToCart(product, 1)}
               aria-label={`Add ${product.name} to cart`}
-              className="w-9 h-9 rounded-full bg-[#191716] hover:bg-[#322d2a] disabled:bg-stone-300 text-white flex items-center justify-center transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b]"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#191716] hover:bg-[#322d2a] disabled:bg-stone-300 text-white flex items-center justify-center transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b]"
             >
-              <ShoppingCart className="w-[15px] h-[15px]" strokeWidth={2} />
+              <ShoppingCart className="w-[14px] h-[14px] sm:w-[15px] sm:h-[15px]" strokeWidth={2} />
             </button>
           </div>
         </div>
