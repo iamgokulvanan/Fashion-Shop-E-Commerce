@@ -1,30 +1,69 @@
-# FashionHub
+# FashionHub — Full-Stack E-Commerce Application
 
-Full-stack fashion e-commerce storefront and secure Express MVC backend API built with React, Vite, Tailwind CSS, Node.js, Express, Mongoose (MongoDB Atlas), JWT, bcryptjs, Multer, Cloudinary, and Razorpay.
+Full-stack fashion e-commerce platform built with **React + TypeScript + Vite + Tailwind CSS** on the frontend and **Node.js + Express + PostgreSQL + Prisma ORM** on the backend, preserving the existing FashionHub editorial storefront design and mobile responsiveness.
 
-## Architecture
+## Architecture & Stack
 
-- **`/server.ts`** — Unified full-stack server mounting the FashionHub Express API and Vite middleware on port `3000`.
-- **`/backend/`** — Modular MVC backend:
-  - `config/` — Environment, MongoDB Atlas (`db.ts`), Cloudinary, and Razorpay setup
-  - `models/` — All 7 Mongoose schemas (`User`, `Product`, `Category`, `Cart`, `Wishlist`, `Order`, `Review`) + shared types
-  - `controllers/` — Request handlers for auth, products, categories, cart, wishlist, orders, reviews, payments, admin, and newsletter
-  - `routes/` — Versioned `/api/*` Express routers with `express-validator` rules
-  - `middleware/` — JWT verification, role-based access control, Helmet/CORS/rate-limiting, Multer image upload validation, and error handling
-  - `services/` — Transactional store persistence (MongoDB Atlas when `MONGODB_URI` is set, atomic local JSON fallback otherwise), Razorpay HMAC verification, and Cloudinary media uploads
-  - `utils/` — Pure pricing/shipping calculators (unit-tested in `pricing.test.ts`), security sanitizers, consistent JSON responses, and sample seed data
-  - `uploads/` — Confined directory for validated local product image uploads
-- **`/src/`** — React storefront featuring homepage, filterable shop catalog, product detail modal with customer reviews, cart & wishlist drawers, Razorpay/COD checkout, account & order history modal, and admin dashboard.
+- **Frontend (Vercel):** React 19, Vite, Tailwind CSS, Lucide icons (`/src/`)
+- **Backend (Render or local):** Node.js, Express, JWT (Bearer + HTTP-only cookie), bcryptjs, Multer, Cloudinary, Razorpay (`/backend/`)
+- **Database:** PostgreSQL managed with **Prisma ORM** (`/prisma/schema.prisma`) — includes all 14 core relational tables:
+  1. `users`
+  2. `categories`
+  3. `products`
+  4. `product_images`
+  5. `cart`
+  6. `cart_items`
+  7. `wishlist`
+  8. `addresses`
+  9. `orders`
+  10. `order_items`
+  11. `payments`
+  12. `reviews` (verified purchasers only, duplicate-prevented)
+  13. `coupons`
+  14. `coupon_usage`
+  *(plus `newsletter_subscribers`)*
+- **Local fallback mode:** When `DATABASE_URL` is unset during local development, the backend automatically falls back to a local JSON store (`backend/data/fashionhub-db.json`) so the entire app still runs out of the box.
+
+## Local Setup
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env` and fill in your values (especially `DATABASE_URL` and `JWT_SECRET`).
+3. Generate the Prisma client, run migrations, and seed sample data:
+   ```bash
+   npm run prisma:generate
+   npm run prisma:migrate
+   npm run prisma:seed
+   ```
+   Starter coupons created by the seed script:
+   - `WELCOME10` — 10% off orders above ₹999 (max ₹500)
+   - `SAVE250` — Flat ₹250 off orders above ₹1,999
+4. Start the full-stack dev server:
+   ```bash
+   npm run dev
+   ```
+   Or run the standalone backend API:
+   ```bash
+   npm run dev:api
+   ```
 
 ## Environment Variables
 
-Configure these in `.env` (or Settings → Secrets) without committing live secrets:
+See [.env.example](.env.example):
 
 ```env
+# Frontend (Vercel) — point to your Render backend URL
+VITE_API_URL=https://fashionhub-api.onrender.com
+
+# Backend (Render / Local)
 PORT=3000
-MONGODB_URI=
-JWT_SECRET=
-FRONTEND_URL=
+NODE_ENV=production
+FRONTEND_URL=https://fashion-shop-e-commerce.vercel.app
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/fashionhub?schema=public
+JWT_SECRET=<strong-random-secret>
+JWT_EXPIRES_IN=7d
 ADMIN_EMAIL=
 ADMIN_PASSCODE=
 CLOUDINARY_CLOUD_NAME=
@@ -35,67 +74,28 @@ RAZORPAY_KEY_SECRET=
 RAZORPAY_WEBHOOK_SECRET=
 ```
 
-## API Endpoints
+## Production Deployment
 
-### Auth
-- `POST /api/auth/register` — Register a customer account (returns JWT)
-- `POST /api/auth/login` — Sign in with email & password
-- `GET /api/auth/profile` — Get authenticated user profile
-- `PUT /api/auth/profile` — Update name, phone, or address
-- `POST /api/auth/forgot-password` — Generate expiring password reset token
-- `POST /api/auth/reset-password` — Reset password using valid token
-- `GET /api/auth/admin/status` — Check first-run admin setup availability
-- `POST /api/auth/admin/setup` — One-time initial admin claim (locks permanently once claimed)
+### 1. Hosted PostgreSQL
+Create a PostgreSQL database (Render PostgreSQL, Neon, Supabase, or Railway) and copy its connection string as `DATABASE_URL`.
 
-### Products & Reviews
-- `GET /api/products` — List with `?search=&category=&size=&minPrice=&maxPrice=&offers=true&sort=&page=&limit=`
-- `GET /api/products/search?q=` — Search products by keyword
-- `GET /api/products/category/:category` — Filter by category
-- `GET /api/products/:id` — Product details with reviews
-- `POST /api/products` — Create product with optional image upload (Admin)
-- `PUT /api/products/:id` — Update product (Admin)
-- `DELETE /api/products/:id` — Delete product (Admin)
-- `GET /api/products/:id/reviews` — List product reviews
-- `POST /api/products/:id/reviews` — Submit review (Auth)
+### 2. Backend on Render
+A ready-to-use [`render.yaml`](render.yaml) is included:
+- **Build Command:** `npm install && npx prisma generate && npx prisma migrate deploy`
+- **Start Command:** `npx tsx backend/server.ts`
+- **Health Check Path:** `/api/health`
+- Add `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL`, `CLOUDINARY_*`, and `RAZORPAY_*` in Render Environment Variables.
+- After the first deploy, seed the catalog once from Render Shell: `npm run prisma:seed`.
 
-### Cart & Wishlist
-- `GET /api/cart` — Get server-calculated cart totals & shipping
-- `POST /api/cart/add` — Add item with stock validation
-- `PUT /api/cart/update` — Update quantity
-- `DELETE /api/cart/remove/:productId` — Remove item
-- `DELETE /api/cart/clear` — Clear bag
-- `GET /api/wishlist` — Get saved products
-- `POST /api/wishlist/add` — Save product
-- `DELETE /api/wishlist/remove/:productId` — Remove product
+### 3. Frontend on Vercel
+- Set `VITE_API_URL` in **Vercel Project → Settings → Environment Variables** to your Render backend URL (e.g. `https://fashionhub-api.onrender.com`).
+- Redeploy the frontend. Every auth/cart/wishlist/order/coupon request uses `credentials: 'include'` (HTTP-only cookie) and Bearer token headers.
 
-### Orders & Payments (Razorpay)
-- `POST /api/orders` — Create server-verified order from cart (`razorpay` or `cod`)
-- `GET /api/orders/my-orders` — Customer order history
-- `GET /api/orders/:id` — Order detail (owner or admin)
-- `GET /api/orders` — All orders (Admin)
-- `PUT /api/orders/:id/status` — Update fulfillment status (Admin)
-- `PUT /api/orders/:id/cancel` — Cancel order & restore inventory
-- `POST /api/payments/create-order` — Create Razorpay order
-- `POST /api/payments/verify` — Verify HMAC SHA-256 payment signature & deduct stock
-- `POST /api/payments/failed` — Mark payment failure
-- `POST /api/payments/webhook` — Idempotent Razorpay webhook verification
+## Key API Endpoints
 
-### Admin & Newsletter
-- `GET /api/admin/dashboard` — Revenue, sales, product, user, order KPIs & recent orders
-- `GET /api/admin/users` — List registered users
-- `GET /api/admin/orders` — List all orders
-- `GET /api/admin/products` — List all products
-- `PUT /api/admin/orders/:id/status` — Update order status
-- `DELETE /api/admin/users/:id` — Remove user account
-- `POST /api/newsletter/subscribe` — Subscribe email to FashionHub updates
-- `GET /api/health` — API health and integration mode summary
-
-## Testing & Verification
-
-Run unit tests for pure pricing, shipping, discount, and security helpers:
-
-```bash
-npx tsx --test backend/utils/pricing.test.ts
-```
-
-Before sharing or deploying, claim the initial administrator password through **Store Admin → Claim Admin** or set `ADMIN_EMAIL` and `ADMIN_PASSCODE` in your environment secrets.
+- **Auth:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET/PUT /api/auth/profile`, `PUT /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`
+- **Products & Categories:** `GET/POST /api/products`, `GET/PUT/DELETE /api/products/:id`, `GET/POST /api/products/:id/reviews`, `GET/POST /api/categories`, `DELETE /api/categories/:id`
+- **Cart & Wishlist:** `GET /api/cart`, `POST /api/cart` (`/add`), `PUT /api/cart/:productId` (`/update`), `DELETE /api/cart/:productId` (`/remove/:productId`), `DELETE /api/cart/clear`, `GET /api/wishlist`, `POST /api/wishlist` (`/add`), `DELETE /api/wishlist/:productId` (`/remove/:productId`)
+- **Addresses & Coupons:** `GET/POST /api/addresses`, `PUT/DELETE /api/addresses/:id`, `GET /api/coupons/active`, `POST /api/coupons/validate`, `GET/POST /api/coupons` (Admin), `PUT/DELETE /api/coupons/:id` (Admin)
+- **Orders & Payments:** `POST /api/orders`, `GET /api/orders/my-orders`, `GET /api/orders/:id`, `PUT /api/orders/:id/cancel`, `PUT /api/orders/:id/status` (Admin), `POST /api/payments/create-order`, `POST /api/payments/verify`, `POST /api/payments/failed`, `POST /api/payments/webhook`
+- **Admin & Health:** `GET /api/admin/dashboard`, `GET /api/admin/customers`, `GET /api/admin/orders`, `PUT /api/admin/orders/:id/status`, `GET /api/admin/products`, `GET /api/health`

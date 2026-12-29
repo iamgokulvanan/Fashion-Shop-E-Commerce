@@ -11,12 +11,12 @@ router.use(verifyToken);
 router.get('/', wishlistController.getWishlist);
 
 router.post(
-  '/add',
+  ['/', '/add'],
   [body('productId').trim().notEmpty().withMessage('Product ID is required.')],
   validateRequest,
   wishlistController.addToWishlist
 );
 
-router.delete('/remove/:productId', wishlistController.removeFromWishlist);
+router.delete(['/remove/:productId', '/:productId'], wishlistController.removeFromWishlist);
 
 export default router;

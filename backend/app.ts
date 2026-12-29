@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import fs from 'fs';
@@ -24,12 +25,17 @@ export function createApiApp(): express.Express {
     })
   );
 
-  // Scoped CORS configuration (no wildcard origin on authenticated endpoints)
+  // Scoped CORS configuration (supports Vercel frontend -> Render backend with cookies)
   const allowedOrigins = new Set<string>([
     'http://localhost:3000',
     'http://127.0.0.1:3000',
     'http://localhost:5173',
-    ...(env.frontendUrl ? [env.frontendUrl] : []),
+    ...(env.frontendUrl
+      ? env.frontendUrl
+          .split(',')
+          .map((u) => u.trim().replace(/\/$/, ''))
+          .filter(Boolean)
+      : []),
   ]);
 
   app.use(
@@ -51,6 +57,8 @@ export function createApiApp(): express.Express {
     })
   );
 
+  app.use(cookieParser());
+
   // Preserve raw body for Razorpay webhook HMAC verification
   app.use(
     express.json({
@@ -64,7 +72,7 @@ export function createApiApp(): express.Express {
   );
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-  // Strip MongoDB query operators from request bodies/queries
+  // Strip potentially unsafe operator/dotted keys from request bodies/queries
   app.use((req, _res, next) => {
     if (req.body && typeof req.body === 'object') {
       req.body = stripMongoOperators(req.body);
@@ -75,12 +83,12 @@ export function createApiApp(): express.Express {
     next();
   });
 
-  // Ensure MongoDB connection is established on serverless cold starts
+  // Ensure PostgreSQL Prisma connection is ready on serverless/cold starts
   app.use('/api', async (_req, _res, next) => {
     try {
       await connectDatabase();
     } catch {
-      // Fallback store handles requests when MongoDB is unconfigured/unreachable
+      // Fallback store handles requests when DATABASE_URL is unconfigured/unreachable
     }
     next();
   });

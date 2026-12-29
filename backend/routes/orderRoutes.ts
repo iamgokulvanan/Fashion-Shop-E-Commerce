@@ -18,6 +18,7 @@ router.post(
     body('shippingAddress.state').trim().isLength({ min: 2, max: 80 }).withMessage('State is required.'),
     body('shippingAddress.postalCode').trim().isLength({ min: 4, max: 16 }).withMessage('Postal code is required.'),
     body('paymentMethod').isIn(['razorpay', 'cod']).withMessage('Payment method must be razorpay or cod.'),
+    body('couponCode').optional({ nullable: true }).trim().isLength({ max: 40 }),
   ],
   validateRequest,
   orderController.createOrder

@@ -87,7 +87,8 @@ export async function listProducts(req: Request, res: Response): Promise<void> {
       items.sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
       break;
     case 'rating':
-      items.sort((a, b) => b.rating - a.rating);
+    case 'popular':
+      items.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
       break;
     case 'newest':
       items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -178,6 +179,8 @@ export async function createProduct(req: Request, res: Response): Promise<void> 
     stock,
     featured: req.body.featured === true || req.body.featured === 'true',
     trending: req.body.trending === true || req.body.trending === 'true',
+    newArrival: req.body.newArrival === true || req.body.newArrival === 'true',
+    bestSeller: req.body.bestSeller === true || req.body.bestSeller === 'true',
   });
 
   sendSuccess(res, 201, 'Product created successfully.', product);
@@ -213,6 +216,10 @@ export async function updateProduct(req: Request, res: Response): Promise<void> 
     patch.featured = req.body.featured === true || req.body.featured === 'true';
   if (req.body.trending !== undefined)
     patch.trending = req.body.trending === true || req.body.trending === 'true';
+  if (req.body.newArrival !== undefined)
+    patch.newArrival = req.body.newArrival === true || req.body.newArrival === 'true';
+  if (req.body.bestSeller !== undefined)
+    patch.bestSeller = req.body.bestSeller === true || req.body.bestSeller === 'true';
 
   const finalPrice = typeof patch.price === 'number' ? patch.price : existing.price;
   const finalDiscount =

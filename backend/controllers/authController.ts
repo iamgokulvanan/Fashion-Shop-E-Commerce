@@ -3,13 +3,15 @@ import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
 import { env } from '../config/env';
 import type { AuthenticatedRequest } from '../middleware/auth';
-import { signAuthToken } from '../middleware/auth';
+import { clearAuthCookie, setAuthCookie, signAuthToken } from '../middleware/auth';
 import { storeService } from '../services/storeService';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 import { sanitizeString } from '../utils/security';
 
 function isDuplicateKeyError(err: unknown): boolean {
-  return Boolean(err && typeof err === 'object' && 'code' in err && (err as { code?: number }).code === 11000);
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: string | number }).code;
+  return code === 11000 || code === 'P2002';
 }
 
 export async function register(req: Request, res: Response): Promise<void> {
@@ -37,6 +39,7 @@ export async function register(req: Request, res: Response): Promise<void> {
 
     const publicUser = storeService.toPublicUser(user);
     const token = signAuthToken(publicUser);
+    setAuthCookie(res, token);
     sendSuccess(res, 201, 'Account created successfully.', { user: publicUser, token });
   } catch (err) {
     if (isDuplicateKeyError(err)) {
@@ -52,7 +55,6 @@ export async function login(req: Request, res: Response): Promise<void> {
     const email = sanitizeString(req.body.email, 160).toLowerCase();
     const password = String(req.body.password || '');
 
-    // If ADMIN_PASSCODE is configured in env, it overrides any fallback admin credential
     if (env.adminPasscode && (!env.adminEmail || email === env.adminEmail)) {
       const passcodeMatches =
         Buffer.byteLength(password) === Buffer.byteLength(env.adminPasscode) &&
@@ -75,6 +77,7 @@ export async function login(req: Request, res: Response): Promise<void> {
         }
         const publicUser = storeService.toPublicUser(adminUser);
         const token = signAuthToken(publicUser);
+        setAuthCookie(res, token);
         sendSuccess(res, 200, 'Signed in successfully.', { user: publicUser, token });
         return;
       }
@@ -94,10 +97,16 @@ export async function login(req: Request, res: Response): Promise<void> {
 
     const publicUser = storeService.toPublicUser(user);
     const token = signAuthToken(publicUser);
+    setAuthCookie(res, token);
     sendSuccess(res, 200, 'Signed in successfully.', { user: publicUser, token });
   } catch {
     sendError(res, 500, 'Unable to sign in right now. Please try again.');
   }
+}
+
+export function logout(_req: Request, res: Response): void {
+  clearAuthCookie(res);
+  sendSuccess(res, 200, 'Signed out successfully.');
 }
 
 export function getProfile(req: AuthenticatedRequest, res: Response): void {
@@ -133,13 +142,42 @@ export async function updateProfile(req: AuthenticatedRequest, res: Response): P
   }
 }
 
+export async function changePassword(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user) {
+    sendError(res, 401, 'Authentication required.');
+    return;
+  }
+
+  try {
+    const currentPassword = String(req.body.currentPassword || '');
+    const newPassword = String(req.body.newPassword || '');
+
+    const user = await storeService.findUserById(req.user.id);
+    if (!user) {
+      sendError(res, 404, 'User not found.');
+      return;
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.password);
+    if (!matches) {
+      sendError(res, 400, 'Current password is incorrect.');
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await storeService.updateUser(user.id, { password: passwordHash });
+    sendSuccess(res, 200, 'Password updated successfully.');
+  } catch {
+    sendError(res, 500, 'Could not change password. Please try again.');
+  }
+}
+
 export async function forgotPassword(req: Request, res: Response): Promise<void> {
   try {
     const email = sanitizeString(req.body.email, 160).toLowerCase();
     const user = await storeService.findUserByEmail(email);
 
     if (!user) {
-      // Avoid disclosing whether an account exists
       sendSuccess(res, 200, 'If an account matches that email, reset instructions have been prepared.');
       return;
     }
@@ -153,7 +191,6 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
       resetTokenExpiresAt: expiresAt,
     });
 
-    // In production send via email provider; in non-production return token only when email service is absent
     sendSuccess(res, 200, 'Password reset token generated (valid for 15 minutes).', {
       ...(env.nodeEnv !== 'production' ? { resetToken: rawToken, expiresAt } : {}),
     });
@@ -237,6 +274,7 @@ export async function setupInitialAdmin(req: Request, res: Response): Promise<vo
 
     const publicUser = storeService.toPublicUser(admin);
     const token = signAuthToken(publicUser);
+    setAuthCookie(res, token);
     sendSuccess(res, 201, 'Administrator account created and locked successfully.', {
       user: publicUser,
       token,

@@ -390,6 +390,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    api.logout().catch(() => {});
     setAuthToken(null);
     setUser(null);
     setCart(EMPTY_CART);

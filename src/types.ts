@@ -24,8 +24,10 @@ export interface ProductReview {
   userId: string;
   userName: string;
   productId: string;
+  orderId?: string | null;
   rating: number;
   comment: string;
+  verifiedPurchase?: boolean;
   createdAt: string;
 }
 
@@ -36,6 +38,7 @@ export interface Product {
   price: number;
   discountPrice?: number | null;
   category: string;
+  categoryId?: string;
   brand: string;
   images: string[];
   sizes: string[];
@@ -45,6 +48,8 @@ export interface Product {
   reviewCount: number;
   featured?: boolean;
   trending?: boolean;
+  newArrival?: boolean;
+  bestSeller?: boolean;
   createdAt: string;
   reviews?: ProductReview[];
 }
@@ -82,11 +87,37 @@ export interface ShippingAddress {
   country: string;
 }
 
+export interface SavedAddress extends ShippingAddress {
+  id: string;
+  userId: string;
+  label: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  minOrderAmount: number;
+  maxDiscount?: number | null;
+  usageLimit?: number | null;
+  perUserLimit: number;
+  usedCount: number;
+  active: boolean;
+  expiresAt?: string | null;
+  createdAt: string;
+}
+
 export type OrderStatus =
   | 'pending'
   | 'confirmed'
   | 'processing'
   | 'shipped'
+  | 'out_for_delivery'
   | 'delivered'
   | 'cancelled';
 
@@ -106,6 +137,8 @@ export interface Order {
   }>;
   shippingAddress: ShippingAddress;
   subtotal: number;
+  discountAmount?: number;
+  couponCode?: string | null;
   shippingFee: number;
   totalAmount: number;
   paymentMethod: 'razorpay' | 'cod';
@@ -123,7 +156,11 @@ export interface AdminDashboardStats {
   totalProducts: number;
   totalUsers: number;
   totalOrders: number;
+  pendingOrders: number;
+  deliveredOrders: number;
+  activeCoupons: number;
   lowStockCount: number;
+  monthlyRevenue: Array<{ label: string; revenue: number; orders: number }>;
   recentOrders: Order[];
 }
 
@@ -134,7 +171,15 @@ export interface PaginationMeta {
   totalPages: number;
 }
 
-export type ActivePage = 'home' | 'shop' | 'about' | 'contact' | 'admin';
+export type ActivePage =
+  | 'home'
+  | 'shop'
+  | 'about'
+  | 'contact'
+  | 'privacy'
+  | 'terms'
+  | 'shipping'
+  | 'admin';
 
 export function formatINR(amount: number): string {
   return `₹${Math.round(amount).toLocaleString('en-IN')}`;

@@ -103,3 +103,26 @@ export function calculateAverageRating(ratings: number[]): number {
   const sum = ratings.reduce((acc, r) => acc + r, 0);
   return Math.round((sum / ratings.length) * 10) / 10;
 }
+
+export function calculateCouponDiscount(
+  subtotal: number,
+  coupon: {
+    discountType: 'percentage' | 'fixed';
+    discountValue: number;
+    maxDiscount?: number | null;
+  }
+): number {
+  if (subtotal <= 0 || coupon.discountValue <= 0) return 0;
+  let discount =
+    coupon.discountType === 'percentage'
+      ? (subtotal * coupon.discountValue) / 100
+      : coupon.discountValue;
+  if (
+    coupon.discountType === 'percentage' &&
+    typeof coupon.maxDiscount === 'number' &&
+    coupon.maxDiscount > 0
+  ) {
+    discount = Math.min(discount, coupon.maxDiscount);
+  }
+  return Math.min(subtotal, Math.round(discount));
+}

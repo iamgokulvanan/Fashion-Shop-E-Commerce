@@ -187,20 +187,56 @@ export function NewsletterFooter() {
 
         <div className="mt-5 pt-4 border-t border-stone-800 flex flex-wrap items-center justify-between gap-3 text-[12px] text-stone-400">
           <p>© 2026 FashionHub. All rights reserved.</p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-5">
             <button
               type="button"
-              onClick={() => setActivePage('about')}
+              onClick={() => {
+                setActivePage('about');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               className="hover:text-white transition-colors"
             >
               About
             </button>
             <button
               type="button"
-              onClick={() => setActivePage('contact')}
+              onClick={() => {
+                setActivePage('contact');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               className="hover:text-white transition-colors"
             >
               Contact
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActivePage('shipping');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="hover:text-white transition-colors"
+            >
+              Shipping &amp; Returns
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActivePage('privacy');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="hover:text-white transition-colors"
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActivePage('terms');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="hover:text-white transition-colors"
+            >
+              Terms
             </button>
             <button
               type="button"

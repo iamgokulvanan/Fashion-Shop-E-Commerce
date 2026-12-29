@@ -32,6 +32,9 @@ router.post(
   authController.login
 );
 
+router.post('/logout', authController.logout);
+
+router.get('/me', verifyToken, authController.getProfile);
 router.get('/profile', verifyToken, authController.getProfile);
 
 router.put(
@@ -44,6 +47,17 @@ router.put(
   ],
   validateRequest,
   authController.updateProfile
+);
+
+router.put(
+  '/change-password',
+  verifyToken,
+  [
+    body('currentPassword').notEmpty().withMessage('Current password is required.'),
+    body('newPassword').isLength({ min: 8 }).withMessage('New password must be at least 8 characters long.'),
+  ],
+  validateRequest,
+  authController.changePassword
 );
 
 router.post(

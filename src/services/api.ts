@@ -2,16 +2,20 @@ import type {
   AdminDashboardStats,
   CartSummary,
   Category,
+  Coupon,
   Order,
   OrderStatus,
   PaginationMeta,
   Product,
   ProductReview,
+  SavedAddress,
   ShippingAddress,
   User,
 } from '../types';
 
 const TOKEN_STORAGE_KEY = 'fashionhub_token';
+const RAW_API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '') || '';
+const API_BASE = RAW_API_URL ? `${RAW_API_URL}/api` : '/api';
 
 function readStoredToken(): string | null {
   try {
@@ -34,7 +38,7 @@ export function setAuthToken(token: string | null): void {
       }
     }
   } catch {
-    // Storage unavailable (e.g. strict private browsing); fall back to in-memory token
+    // Storage unavailable; fall back to in-memory token / HTTP-only cookie
   }
 }
 
@@ -68,8 +72,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<Enve
 
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       ...options,
+      credentials: 'include',
       headers,
     });
   } catch {
@@ -93,10 +98,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<Enve
 
 export const api = {
   // Health
-  health: () => request<{ status: string; database: string; payments: string; media: string }>('/health'),
+  health: () =>
+    request<{
+      status: string;
+      database: string;
+      persistentDb?: boolean;
+      payments: string;
+      media: string;
+    }>('/health'),
 
   // Categories
   getCategories: () => request<Category[]>('/categories'),
+  createCategory: (payload: { name: string; slug?: string; description?: string; image?: string }) =>
+    request<Category>('/categories', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteCategory: (id: string) =>
+    request<null>(`/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Products
   getProducts: (params: Record<string, string | number | boolean | undefined> = {}) => {
@@ -134,11 +150,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
-  getProfile: () => request<{ user: User }>('/auth/profile'),
+  logout: () => request<null>('/auth/logout', { method: 'POST' }),
+  getProfile: () => request<{ user: User }>('/auth/me'),
   updateProfile: (payload: { name?: string; phone?: string; address?: string }) =>
     request<{ user: User }>('/auth/profile', {
       method: 'PUT',
       body: JSON.stringify(payload),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<null>('/auth/change-password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
     }),
   forgotPassword: (email: string) =>
     request<{ resetToken?: string; expiresAt?: string }>('/auth/forgot-password', {
@@ -157,6 +179,49 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // Addresses
+  getAddresses: () => request<SavedAddress[]>('/addresses'),
+  createAddress: (payload: ShippingAddress & { label?: string; isDefault?: boolean }) =>
+    request<SavedAddress>('/addresses', { method: 'POST', body: JSON.stringify(payload) }),
+  updateAddress: (id: string, payload: Partial<ShippingAddress & { label?: string; isDefault?: boolean }>) =>
+    request<SavedAddress>(`/addresses/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteAddress: (id: string) =>
+    request<null>(`/addresses/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // Coupons
+  getActiveCoupons: () => request<Coupon[]>('/coupons/active'),
+  validateCoupon: (code: string) =>
+    request<{
+      code: string;
+      description: string;
+      discountAmount: number;
+      subtotal: number;
+      shippingFee: number;
+      finalTotal: number;
+    }>('/coupons/validate', { method: 'POST', body: JSON.stringify({ code }) }),
+  adminListCoupons: () => request<Coupon[]>('/coupons'),
+  adminCreateCoupon: (payload: {
+    code: string;
+    description?: string;
+    discountType: 'percentage' | 'fixed';
+    discountValue: number;
+    minOrderAmount?: number;
+    maxDiscount?: number | null;
+    usageLimit?: number | null;
+    perUserLimit?: number;
+    expiresAt?: string | null;
+  }) => request<Coupon>('/coupons', { method: 'POST', body: JSON.stringify(payload) }),
+  adminToggleCoupon: (id: string, active: boolean) =>
+    request<Coupon>(`/coupons/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ active }),
+    }),
+  adminDeleteCoupon: (id: string) =>
+    request<null>(`/coupons/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Cart
   getCart: () => request<CartSummary>('/cart'),
@@ -192,10 +257,14 @@ export const api = {
     ),
 
   // Orders
-  createOrder: (shippingAddress: ShippingAddress, paymentMethod: 'razorpay' | 'cod') =>
+  createOrder: (
+    shippingAddress: ShippingAddress,
+    paymentMethod: 'razorpay' | 'cod',
+    couponCode?: string | null
+  ) =>
     request<Order>('/orders', {
       method: 'POST',
-      body: JSON.stringify({ shippingAddress, paymentMethod }),
+      body: JSON.stringify({ shippingAddress, paymentMethod, couponCode: couponCode || undefined }),
     }),
   getMyOrders: () => request<Order[]>('/orders/my-orders'),
   cancelOrder: (orderId: string) =>
@@ -235,7 +304,7 @@ export const api = {
 
   // Admin
   getAdminDashboard: () => request<AdminDashboardStats>('/admin/dashboard'),
-  getAdminUsers: () => request<User[]>('/admin/users'),
+  getAdminUsers: () => request<User[]>('/admin/customers'),
   getAdminOrders: () => request<Order[]>('/admin/orders'),
   getAdminProducts: () => request<Product[]>('/admin/products'),
   updateAdminOrderStatus: (orderId: string, status: OrderStatus) =>

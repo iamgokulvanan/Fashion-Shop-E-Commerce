@@ -21,15 +21,36 @@ export async function addProductReview(req: AuthenticatedRequest, res: Response)
     return;
   }
 
+  const userId = req.user!.id;
+
+  // Prevent duplicate reviews for the same product by the same user
+  if (await storeService.hasUserReviewedProduct(userId, product.id)) {
+    sendError(res, 409, 'You have already reviewed this product.');
+    return;
+  }
+
+  // Allow only verified purchasers (non-cancelled order containing this product)
+  const orderId = await storeService.hasUserPurchasedProduct(userId, product.id);
+  if (!orderId && req.user!.role !== 'admin') {
+    sendError(
+      res,
+      403,
+      'Only verified purchasers can review this product. Complete an order first to leave feedback.'
+    );
+    return;
+  }
+
   const rating = Math.min(5, Math.max(1, Math.round(Number(req.body.rating))));
   const comment = sanitizeString(req.body.comment, 1000);
 
   const review = await storeService.addReview({
-    userId: req.user!.id,
+    userId,
     userName: req.user!.name,
     productId: product.id,
+    orderId,
     rating,
     comment,
+    verifiedPurchase: Boolean(orderId),
   });
 
   sendSuccess(res, 201, 'Review submitted. Thank you for your feedback!', review);

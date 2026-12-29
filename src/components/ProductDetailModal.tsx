@@ -295,8 +295,13 @@ export function ProductDetailModal() {
                     product.reviews.map((rev) => (
                       <div key={rev.id} className="pb-4 border-b border-stone-100">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-[#191716]">
+                          <span className="text-sm font-semibold text-[#191716] inline-flex items-center gap-1.5 flex-wrap">
                             {rev.userName}
+                            {rev.verifiedPurchase && (
+                              <span className="text-[10px] font-semibold text-[#1f8a4c] bg-emerald-50 px-1.5 py-0.5 rounded-full">
+                                Verified Purchase
+                              </span>
+                            )}
                           </span>
                           <span className="inline-flex items-center gap-0.5 text-xs font-medium text-[#191716] tabular-nums">
                             <Star className="w-3.5 h-3.5 fill-[#d99326] text-[#d99326]" />

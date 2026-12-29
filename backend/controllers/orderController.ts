@@ -3,14 +3,16 @@ import type { AuthenticatedRequest } from '../middleware/auth';
 import type { OrderStatus, PaymentMethod, ShippingAddress } from '../models/types';
 import { storeService } from '../services/storeService';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { calculateCartTotals } from '../utils/pricing';
+import { calculateCartTotals, calculateShippingFee } from '../utils/pricing';
 import { sanitizeString } from '../utils/security';
+import { validateCouponForCart } from './couponController';
 
 const ALLOWED_STATUSES: OrderStatus[] = [
   'pending',
   'confirmed',
   'processing',
   'shipped',
+  'out_for_delivery',
   'delivered',
   'cancelled',
 ];
@@ -35,6 +37,7 @@ export async function createOrder(req: AuthenticatedRequest, res: Response): Pro
   };
 
   const paymentMethod: PaymentMethod = req.body.paymentMethod === 'cod' ? 'cod' : 'razorpay';
+  const couponCodeRaw = sanitizeString(req.body.couponCode, 40);
 
   // Server-authoritative recalculation from stored product catalog prices and stock
   const productMap = await storeService.getProductMap();
@@ -52,6 +55,25 @@ export async function createOrder(req: AuthenticatedRequest, res: Response): Pro
     }
   }
 
+  let discountAmount = 0;
+  let appliedCouponId: string | null = null;
+  let appliedCouponCode: string | null = null;
+
+  if (couponCodeRaw) {
+    const couponCheck = await validateCouponForCart(couponCodeRaw, userId, calculated.subtotal);
+    if (!couponCheck.ok) {
+      sendError(res, 400, couponCheck.message);
+      return;
+    }
+    discountAmount = couponCheck.discountAmount;
+    appliedCouponId = couponCheck.couponId;
+    appliedCouponCode = couponCheck.code;
+  }
+
+  const discountedSubtotal = Math.max(0, calculated.subtotal - discountAmount);
+  const shippingFee = calculateShippingFee(calculated.subtotal);
+  const totalAmount = discountedSubtotal + shippingFee;
+
   const order = await storeService.createOrder({
     userId,
     products: calculated.items.map((i) => ({
@@ -66,8 +88,10 @@ export async function createOrder(req: AuthenticatedRequest, res: Response): Pro
     })),
     shippingAddress,
     subtotal: calculated.subtotal,
-    shippingFee: calculated.shippingFee,
-    totalAmount: calculated.totalAmount,
+    discountAmount,
+    couponCode: appliedCouponCode,
+    shippingFee,
+    totalAmount,
     paymentMethod,
     paymentStatus: 'pending',
     orderStatus: paymentMethod === 'cod' ? 'confirmed' : 'pending',
@@ -76,6 +100,15 @@ export async function createOrder(req: AuthenticatedRequest, res: Response): Pro
     stockDeducted: false,
   });
 
+  if (appliedCouponId && appliedCouponCode && discountAmount > 0) {
+    await storeService.recordCouponUsage({
+      couponId: appliedCouponId,
+      userId,
+      orderId: order.id,
+      discountAmount,
+    });
+  }
+
   if (paymentMethod === 'cod') {
     const stockResult = await storeService.deductStockForOrder(order);
     if (!stockResult.ok) {
@@ -83,6 +116,14 @@ export async function createOrder(req: AuthenticatedRequest, res: Response): Pro
       sendError(res, 409, `Insufficient stock for "${stockResult.missingItem}".`);
       return;
     }
+    await storeService.recordPayment({
+      orderId: order.id,
+      provider: 'cod',
+      method: 'cod',
+      amount: order.totalAmount,
+      currency: 'INR',
+      status: 'pending',
+    });
     cart.products = [];
     await storeService.saveCart(cart);
   }
@@ -147,8 +188,16 @@ export async function cancelOrder(req: AuthenticatedRequest, res: Response): Pro
     sendError(res, 403, 'You cannot cancel another customer’s order.');
     return;
   }
-  if (order.orderStatus === 'shipped' || order.orderStatus === 'delivered') {
-    sendError(res, 400, 'Orders that have already shipped or been delivered cannot be cancelled.');
+  if (
+    order.orderStatus === 'shipped' ||
+    order.orderStatus === 'out_for_delivery' ||
+    order.orderStatus === 'delivered'
+  ) {
+    sendError(
+      res,
+      400,
+      'Orders that have already shipped, are out for delivery, or have been delivered cannot be cancelled.'
+    );
     return;
   }
   if (order.orderStatus === 'cancelled') {

@@ -23,20 +23,40 @@ export function signAuthToken(user: PublicUser): string {
   );
 }
 
+export function setAuthCookie(res: Response, token: string): void {
+  const isProd = env.nodeEnv === 'production';
+  res.cookie(env.cookieName, token, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: '/',
+  });
+}
+
+export function clearAuthCookie(res: Response): void {
+  const isProd = env.nodeEnv === 'production';
+  res.clearCookie(env.cookieName, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    path: '/',
+  });
+}
+
 export async function verifyToken(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   const header = req.headers.authorization || '';
-  if (!header.startsWith('Bearer ')) {
-    sendError(res, 401, 'Authentication required. Please sign in.');
-    return;
-  }
+  const bearerToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const cookieToken =
+    (req as Request & { cookies?: Record<string, string> }).cookies?.[env.cookieName] || '';
+  const token = bearerToken || cookieToken;
 
-  const token = header.slice(7).trim();
   if (!token) {
-    sendError(res, 401, 'Invalid authentication token.');
+    sendError(res, 401, 'Authentication required. Please sign in.');
     return;
   }
 

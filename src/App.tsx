@@ -12,7 +12,14 @@ import { CartDrawer } from './components/CartDrawer';
 import { CategoryStrip } from './components/CategoryStrip';
 import { CheckoutModal } from './components/CheckoutModal';
 import { Header } from './components/Header';
-import { AboutView, ContactView } from './components/InfoPages';
+import {
+  AboutView,
+  ContactView,
+  NotFoundView,
+  PrivacyView,
+  ShippingView,
+  TermsView,
+} from './components/InfoPages';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { NewsletterFooter, PromoBanners } from './components/PromoAndNewsletter';
@@ -197,7 +204,20 @@ function AppShell() {
       {activePage === 'shop' && <ShopView />}
       {activePage === 'about' && <AboutView />}
       {activePage === 'contact' && <ContactView />}
+      {activePage === 'privacy' && <PrivacyView />}
+      {activePage === 'terms' && <TermsView />}
+      {activePage === 'shipping' && <ShippingView />}
       {activePage === 'admin' && <AdminDashboard />}
+      {![
+        'home',
+        'shop',
+        'about',
+        'contact',
+        'privacy',
+        'terms',
+        'shipping',
+        'admin',
+      ].includes(activePage) && <NotFoundView />}
 
       <NewsletterFooter />
       <MobileBottomNav />

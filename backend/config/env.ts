@@ -10,9 +10,10 @@ const ephemeralWebhookSecret = crypto.randomBytes(24).toString('hex');
 export const env = {
   port: Number(process.env.PORT) || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
-  mongoUri: (process.env.MONGODB_URI || '').trim(),
+  databaseUrl: (process.env.DATABASE_URL || '').trim(),
   jwtSecret: (process.env.JWT_SECRET || '').trim() || ephemeralJwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  cookieName: 'fh_access_token',
   frontendUrl: (process.env.FRONTEND_URL || process.env.APP_URL || '').trim(),
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPasscode: (process.env.ADMIN_PASSCODE || '').trim(),

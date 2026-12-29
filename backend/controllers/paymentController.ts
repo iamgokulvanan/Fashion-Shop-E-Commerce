@@ -37,8 +37,16 @@ export async function initiateRazorpayPayment(
 
   const rzpOrder = await createRazorpayOrder(order.totalAmount, order.orderNumber);
   await storeService.updateOrder(order.id, { razorpayOrderId: rzpOrder.razorpayOrderId });
+  await storeService.recordPayment({
+    orderId: order.id,
+    provider: rzpOrder.mode === 'live' ? 'razorpay' : 'razorpay-sandbox',
+    method: 'razorpay',
+    amount: order.totalAmount,
+    currency: rzpOrder.currency,
+    status: 'pending',
+    razorpayOrderId: rzpOrder.razorpayOrderId,
+  });
 
-  // Provide a test payment signature token strictly in sandbox mode (when live keys are absent)
   const sandboxPaymentId =
     rzpOrder.mode === 'sandbox' ? `pay_fh_${crypto.randomBytes(6).toString('hex')}` : null;
   const sandboxSignature =
@@ -77,7 +85,6 @@ export async function verifyRazorpayPayment(
     return;
   }
 
-  // Prevent duplicate payment processing
   if (order.paymentStatus === 'paid') {
     sendSuccess(res, 200, 'Payment was already verified.', order);
     return;
@@ -91,6 +98,17 @@ export async function verifyRazorpayPayment(
   const isValid = verifyPaymentSignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
   if (!isValid) {
     await storeService.updateOrder(order.id, { paymentStatus: 'failed' });
+    await storeService.recordPayment({
+      orderId: order.id,
+      provider: 'razorpay',
+      method: 'razorpay',
+      amount: order.totalAmount,
+      currency: 'INR',
+      status: 'failed',
+      razorpayOrderId,
+      razorpayPaymentId,
+      failureReason: 'Invalid HMAC signature',
+    });
     sendError(res, 400, 'Invalid payment signature. Transaction could not be verified.');
     return;
   }
@@ -117,7 +135,18 @@ export async function verifyRazorpayPayment(
     razorpayPaymentId,
   });
 
-  // Clear authenticated user's cart after confirmed payment
+  await storeService.recordPayment({
+    orderId: order.id,
+    provider: 'razorpay',
+    method: 'razorpay',
+    amount: order.totalAmount,
+    currency: 'INR',
+    status: 'paid',
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+  });
+
   const cart = await storeService.getOrCreateCart(order.userId);
   cart.products = [];
   await storeService.saveCart(cart);
@@ -140,6 +169,16 @@ export async function markPaymentFailed(req: AuthenticatedRequest, res: Response
     return;
   }
   const updated = await storeService.updateOrder(order.id, { paymentStatus: 'failed' });
+  await storeService.recordPayment({
+    orderId: order.id,
+    provider: 'razorpay',
+    method: order.paymentMethod,
+    amount: order.totalAmount,
+    currency: 'INR',
+    status: 'failed',
+    razorpayOrderId: order.razorpayOrderId || null,
+    failureReason: 'Cancelled or failed by customer',
+  });
   sendSuccess(res, 200, 'Payment marked as failed.', updated);
 }
 

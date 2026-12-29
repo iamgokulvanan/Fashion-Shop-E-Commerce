@@ -4,18 +4,31 @@ import {
   Eye,
   EyeOff,
   LayoutDashboard,
+  Lock,
   LogOut,
+  MapPin,
   Package,
+  Plus,
   Shield,
+  Trash2,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { api } from '../services/api';
-import type { Order } from '../types';
+import type { Order, OrderStatus, SavedAddress } from '../types';
 import { formatINR } from '../types';
 
-type TabKey = 'login' | 'register' | 'forgot' | 'admin-setup' | 'profile' | 'orders';
+type TabKey = 'login' | 'register' | 'forgot' | 'admin-setup' | 'profile' | 'addresses' | 'orders';
+
+const TRACKING_STEPS: Array<{ key: OrderStatus; label: string }> = [
+  { key: 'pending', label: 'Pending' },
+  { key: 'confirmed', label: 'Confirmed' },
+  { key: 'processing', label: 'Processing' },
+  { key: 'shipped', label: 'Shipped' },
+  { key: 'out_for_delivery', label: 'Out' },
+  { key: 'delivered', label: 'Delivered' },
+];
 
 export function AuthModal() {
   const {
@@ -35,10 +48,11 @@ export function AuthModal() {
   const [adminSetupRequired, setAdminSetupRequired] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [formError, setFormError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Form fields
+  // Auth / profile form fields
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,6 +63,30 @@ export function AuthModal() {
   const [newPassword, setNewPassword] = useState('');
   const [generatedTokenHint, setGeneratedTokenHint] = useState('');
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
+
+  // Change password fields
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [nextPwd, setNextPwd] = useState('');
+
+  // New saved address fields
+  const [addrLabel, setAddrLabel] = useState('Home');
+  const [addrName, setAddrName] = useState('');
+  const [addrPhone, setAddrPhone] = useState('');
+  const [addrStreet, setAddrStreet] = useState('');
+  const [addrCity, setAddrCity] = useState('');
+  const [addrState, setAddrState] = useState('');
+  const [addrPin, setAddrPin] = useState('');
+
+  const loadAccountData = () => {
+    api
+      .getMyOrders()
+      .then((res) => setOrders(res.data || []))
+      .catch(() => {});
+    api
+      .getAddresses()
+      .then((res) => setAddresses(res.data || []))
+      .catch(() => {});
+  };
 
   useEffect(() => {
     if (!authOpen) return;
@@ -64,11 +102,10 @@ export function AuthModal() {
       setName(user.name);
       setPhone(user.phone || '');
       setAddress(user.address || '');
+      setAddrName(user.name);
+      setAddrPhone(user.phone || '');
       setTab(authInitialTab === ('orders' as TabKey) ? 'orders' : 'profile');
-      api
-        .getMyOrders()
-        .then((res) => setOrders(res.data))
-        .catch(() => {});
+      loadAccountData();
     } else {
       setTab(authInitialTab === 'profile' ? 'login' : authInitialTab);
     }
@@ -241,6 +278,69 @@ export function AuthModal() {
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (nextPwd.length < 8) {
+      setFormError('New password must be at least 8 characters long.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await api.changePassword(currentPwd, nextPwd);
+      setCurrentPwd('');
+      setNextPwd('');
+      showToast('Password updated successfully.');
+    } catch (err) {
+      const msg = (err as Error).message || 'Could not change password.';
+      setFormError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddAddress = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    setLoading(true);
+    try {
+      await api.createAddress({
+        label: addrLabel.trim() || 'Home',
+        fullName: addrName.trim(),
+        phone: addrPhone.trim(),
+        street: addrStreet.trim(),
+        city: addrCity.trim(),
+        state: addrState.trim(),
+        postalCode: addrPin.trim(),
+        country: 'India',
+        isDefault: addresses.length === 0,
+      });
+      setAddrStreet('');
+      setAddrCity('');
+      setAddrState('');
+      setAddrPin('');
+      loadAccountData();
+      showToast('Address saved.');
+    } catch (err) {
+      const msg = (err as Error).message || 'Could not save address.';
+      setFormError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteAddress = async (id: string) => {
+    try {
+      await api.deleteAddress(id);
+      loadAccountData();
+      showToast('Address removed.', 'info');
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    }
+  };
+
   const handleCancelOrder = async (orderId: string) => {
     try {
       await api.cancelOrder(orderId);
@@ -266,7 +366,7 @@ export function AuthModal() {
         if (e.target === e.currentTarget) closeAuth();
       }}
     >
-      <div className="bg-white rounded-t-[24px] sm:rounded-[20px] max-w-[500px] w-full max-h-[92dvh] overflow-y-auto shadow-2xl">
+      <div className="bg-white rounded-t-[24px] sm:rounded-[20px] max-w-[520px] w-full max-h-[92dvh] overflow-y-auto shadow-2xl">
         <div className="sticky top-0 z-10 bg-white px-5 sm:px-6 py-4 border-b border-stone-200 flex items-center justify-between">
           <div>
             <h2 className="font-display text-xl font-bold text-[#191716]">
@@ -307,11 +407,11 @@ export function AuthModal() {
 
           {user ? (
             <>
-              <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-xl">
+              <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-xl overflow-x-auto no-scrollbar">
                 <button
                   type="button"
                   onClick={() => switchTab('profile')}
-                  className={`flex-1 py-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 min-w-[76px] py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1 transition-colors ${
                     tab === 'profile' ? 'bg-white text-[#191716] shadow-sm' : 'text-stone-600'
                   }`}
                 >
@@ -321,13 +421,23 @@ export function AuthModal() {
                 <button
                   type="button"
                   onClick={() => {
-                    switchTab('orders');
-                    api
-                      .getMyOrders()
-                      .then((res) => setOrders(res.data))
-                      .catch(() => {});
+                    switchTab('addresses');
+                    loadAccountData();
                   }}
-                  className={`flex-1 py-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 min-w-[88px] py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1 transition-colors ${
+                    tab === 'addresses' ? 'bg-white text-[#191716] shadow-sm' : 'text-stone-600'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  Addresses
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    switchTab('orders');
+                    loadAccountData();
+                  }}
+                  className={`flex-1 min-w-[84px] py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1 transition-colors ${
                     tab === 'orders' ? 'bg-white text-[#191716] shadow-sm' : 'text-stone-600'
                   }`}
                 >
@@ -341,7 +451,7 @@ export function AuthModal() {
                       closeAuth();
                       setActivePage('admin');
                     }}
-                    className="flex-1 py-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 bg-[#191716] text-white"
+                    className="flex-1 min-w-[72px] py-2 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1 bg-[#191716] text-white"
                   >
                     <LayoutDashboard className="w-3.5 h-3.5" />
                     Admin
@@ -349,103 +459,282 @@ export function AuthModal() {
                 )}
               </div>
 
-              {tab === 'profile' ? (
-                <form onSubmit={handleProfileUpdate} className="space-y-3.5">
-                  <div className="text-xs text-stone-500 bg-[#f8f4ef] px-3.5 py-2.5 rounded-xl">
-                    <span className="font-medium text-[#191716]">{user.email}</span> · Role:{' '}
-                    <span className="capitalize font-medium text-[#9c7138]">{user.role}</span>
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-stone-700 block mb-1">
-                      Full Name
-                    </label>
+              {tab === 'profile' && (
+                <div className="space-y-6">
+                  <form onSubmit={handleProfileUpdate} className="space-y-3.5">
+                    <div className="text-xs text-stone-500 bg-[#f8f4ef] px-3.5 py-2.5 rounded-xl">
+                      <span className="font-medium text-[#191716]">{user.email}</span> · Role:{' '}
+                      <span className="capitalize font-medium text-[#9c7138]">{user.role}</span>
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-stone-700 block mb-1">
+                        Full Name
+                      </label>
+                      <input
+                        autoComplete="name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-stone-700 block mb-1">Phone</label>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+91 98765 43210"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-stone-700 block mb-1">
+                        Default Address
+                      </label>
+                      <input
+                        autoComplete="street-address"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        placeholder="Street, city, state, postal code"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="h-11 px-6 rounded-full bg-[#191716] hover:bg-[#2f2a27] disabled:opacity-60 text-white text-sm font-semibold"
+                      >
+                        {loading ? 'Saving...' : 'Save Changes'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          logout();
+                          closeAuth();
+                        }}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#d92d20] hover:underline px-2 py-2"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        Sign Out
+                      </button>
+                    </div>
+                  </form>
+
+                  <form onSubmit={handleChangePassword} className="space-y-3 pt-5 border-t border-stone-200">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5" />
+                      Change Password
+                    </h3>
                     <input
-                      autoComplete="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      type="password"
                       required
+                      autoComplete="current-password"
+                      placeholder="Current password"
+                      value={currentPwd}
+                      onChange={(e) => setCurrentPwd(e.target.value)}
                       className={inputClass}
                     />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-stone-700 block mb-1">Phone</label>
                     <input
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98765 43210"
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      placeholder="New password (8+ characters)"
+                      value={nextPwd}
+                      onChange={(e) => setNextPwd(e.target.value)}
                       className={inputClass}
                     />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-stone-700 block mb-1">
-                      Default Address
-                    </label>
-                    <input
-                      autoComplete="street-address"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="Street, city, state, postal code"
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3 pt-2">
                     <button
                       type="submit"
                       disabled={loading}
-                      className="h-11 px-6 rounded-full bg-[#191716] hover:bg-[#2f2a27] disabled:opacity-60 text-white text-sm font-semibold"
+                      className="h-10 px-5 rounded-full border border-stone-300 hover:bg-stone-50 text-xs font-semibold text-[#191716]"
                     >
-                      {loading ? 'Saving...' : 'Save Changes'}
+                      Update Password
                     </button>
+                  </form>
+                </div>
+              )}
+
+              {tab === 'addresses' && (
+                <div className="space-y-4">
+                  {addresses.length > 0 && (
+                    <div className="space-y-2.5">
+                      {addresses.map((addr) => (
+                        <div
+                          key={addr.id}
+                          className="p-3.5 rounded-xl border border-stone-200 flex items-start justify-between gap-3"
+                        >
+                          <div className="text-xs space-y-0.5 min-w-0">
+                            <p className="font-bold text-[#191716]">
+                              {addr.label}{' '}
+                              {addr.isDefault && (
+                                <span className="text-[#1f8a4c] font-semibold">· Default</span>
+                              )}
+                            </p>
+                            <p className="text-stone-700">
+                              {addr.fullName} · {addr.phone}
+                            </p>
+                            <p className="text-stone-500">
+                              {addr.street}, {addr.city}, {addr.state} {addr.postalCode}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAddress(addr.id)}
+                            aria-label="Delete address"
+                            className="p-1.5 text-stone-400 hover:text-[#d92d20] shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={handleAddAddress}
+                    className="space-y-2.5 bg-[#f8f4ef] p-4 rounded-xl"
+                  >
+                    <h3 className="text-xs font-bold text-[#191716] flex items-center gap-1.5">
+                      <Plus className="w-3.5 h-3.5 text-[#b98a4b]" />
+                      Add New Address
+                    </h3>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        placeholder="Label (Home/Work)"
+                        value={addrLabel}
+                        onChange={(e) => setAddrLabel(e.target.value)}
+                        className="h-10 px-3 rounded-lg border border-stone-300 bg-white text-sm"
+                      />
+                      <input
+                        required
+                        placeholder="Full name"
+                        value={addrName}
+                        onChange={(e) => setAddrName(e.target.value)}
+                        className="h-10 px-3 rounded-lg border border-stone-300 bg-white text-sm"
+                      />
+                    </div>
+                    <input
+                      required
+                      type="tel"
+                      placeholder="Phone number"
+                      value={addrPhone}
+                      onChange={(e) => setAddrPhone(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-stone-300 bg-white text-sm"
+                    />
+                    <input
+                      required
+                      placeholder="Street address"
+                      value={addrStreet}
+                      onChange={(e) => setAddrStreet(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-stone-300 bg-white text-sm"
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        required
+                        placeholder="City"
+                        value={addrCity}
+                        onChange={(e) => setAddrCity(e.target.value)}
+                        className="h-10 px-2.5 rounded-lg border border-stone-300 bg-white text-sm"
+                      />
+                      <input
+                        required
+                        placeholder="State"
+                        value={addrState}
+                        onChange={(e) => setAddrState(e.target.value)}
+                        className="h-10 px-2.5 rounded-lg border border-stone-300 bg-white text-sm"
+                      />
+                      <input
+                        required
+                        inputMode="numeric"
+                        placeholder="PIN"
+                        value={addrPin}
+                        onChange={(e) => setAddrPin(e.target.value)}
+                        className="h-10 px-2.5 rounded-lg border border-stone-300 bg-white text-sm"
+                      />
+                    </div>
                     <button
-                      type="button"
-                      onClick={() => {
-                        logout();
-                        closeAuth();
-                      }}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-[#d92d20] hover:underline px-2 py-2"
+                      type="submit"
+                      disabled={loading}
+                      className="w-full h-10 rounded-full bg-[#191716] text-white text-xs font-semibold"
                     >
-                      <LogOut className="w-4 h-4" />
-                      Sign Out
+                      Save Address
                     </button>
-                  </div>
-                </form>
-              ) : (
+                  </form>
+                </div>
+              )}
+
+              {tab === 'orders' && (
                 <div className="space-y-3">
                   {orders.length === 0 ? (
                     <p className="text-sm text-stone-500 py-8 text-center">
                       You have not placed any orders yet.
                     </p>
                   ) : (
-                    orders.map((order) => (
-                      <div key={order.id} className="p-4 rounded-xl border border-stone-200 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-[#191716] tabular-nums">
-                            {order.orderNumber}
-                          </span>
-                          <span className="text-xs font-semibold capitalize text-[#b98a4b]">
-                            {order.orderStatus} · {order.paymentStatus}
-                          </span>
-                        </div>
-                        <p className="text-xs text-stone-500 tabular-nums">
-                          {order.products.length} item(s) · Total {formatINR(order.totalAmount)} ·{' '}
-                          {new Date(order.createdAt).toLocaleDateString()}
-                        </p>
-                        {order.orderStatus !== 'shipped' &&
-                          order.orderStatus !== 'delivered' &&
-                          order.orderStatus !== 'cancelled' && (
-                            <button
-                              type="button"
-                              onClick={() => handleCancelOrder(order.id)}
-                              className="text-xs font-medium text-[#d92d20] hover:underline"
+                    orders.map((order) => {
+                      const activeIdx = TRACKING_STEPS.findIndex((s) => s.key === order.orderStatus);
+                      const isCancelled = order.orderStatus === 'cancelled';
+                      return (
+                        <div
+                          key={order.id}
+                          className="p-4 rounded-xl border border-stone-200 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-[#191716] tabular-nums">
+                              {order.orderNumber}
+                            </span>
+                            <span
+                              className={`text-xs font-semibold capitalize ${
+                                isCancelled ? 'text-[#d92d20]' : 'text-[#b98a4b]'
+                              }`}
                             >
-                              Cancel Order
-                            </button>
+                              {order.orderStatus.replace(/_/g, ' ')} · {order.paymentStatus}
+                            </span>
+                          </div>
+                          <p className="text-xs text-stone-500 tabular-nums">
+                            {order.products.length} item(s) · Total {formatINR(order.totalAmount)}
+                            {order.couponCode ? ` (Coupon: ${order.couponCode})` : ''} ·{' '}
+                            {new Date(order.createdAt).toLocaleDateString()}
+                          </p>
+                          {!isCancelled && (
+                            <div className="grid grid-cols-6 gap-1 pt-1">
+                              {TRACKING_STEPS.map((step, idx) => (
+                                <div key={step.key} className="space-y-1">
+                                  <div
+                                    className={`h-1.5 rounded-full ${
+                                      idx <= activeIdx ? 'bg-[#b98a4b]' : 'bg-stone-200'
+                                    }`}
+                                  />
+                                  <p
+                                    className={`text-[9px] text-center truncate ${
+                                      idx <= activeIdx ? 'text-[#191716] font-semibold' : 'text-stone-400'
+                                    }`}
+                                  >
+                                    {step.label}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
                           )}
-                      </div>
-                    ))
+                          {order.orderStatus !== 'shipped' &&
+                            order.orderStatus !== 'out_for_delivery' &&
+                            order.orderStatus !== 'delivered' &&
+                            order.orderStatus !== 'cancelled' && (
+                              <button
+                                type="button"
+                                onClick={() => handleCancelOrder(order.id)}
+                                className="text-xs font-medium text-[#d92d20] hover:underline"
+                              >
+                                Cancel Order
+                              </button>
+                            )}
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               )}
