@@ -107,6 +107,7 @@ export async function listProducts(req: Request, res: Response): Promise<void> {
   const start = (page - 1) * limit;
   const paginated = items.slice(start, start + limit);
 
+  res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=180');
   sendSuccess(res, 200, 'Products fetched successfully.', paginated, {
     total,
     page,

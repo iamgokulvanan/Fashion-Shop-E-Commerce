@@ -5,6 +5,7 @@ import { isValidSafeUrl, sanitizeString } from '../utils/security';
 
 export async function listCategories(_req: Request, res: Response): Promise<void> {
   const categories = await storeService.listCategories();
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
   sendSuccess(res, 200, 'Categories loaded.', categories);
 }
 

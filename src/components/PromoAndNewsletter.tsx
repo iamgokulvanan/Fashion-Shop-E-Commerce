@@ -42,6 +42,8 @@ export function PromoBanners() {
             <img
               src="/assets/fashionhub/promo-rack.jpg"
               alt="Neutral button-down shirts arranged on a brass clothing rack"
+              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center"
             />
@@ -71,6 +73,8 @@ export function PromoBanners() {
             <img
               src="/assets/fashionhub/promo-gift.jpg"
               alt="Champagne gift box tied with a black satin ribbon"
+              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-left"
             />

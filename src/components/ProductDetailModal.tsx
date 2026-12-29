@@ -17,6 +17,7 @@ import {
   getDiscountPercent,
   getEffectivePrice,
 } from '../types';
+import { getColorHex, getColorVisualEffect } from '../utils/colorSwatch';
 
 export function ProductDetailModal() {
   const {
@@ -137,14 +138,42 @@ export function ProductDetailModal() {
         ) : (
           <div className="p-5 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-7 sm:space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-              {/* Product Gallery */}
+              {/* Product Gallery with dynamic real-time color switching */}
               <div className="relative aspect-[4/3.6] rounded-[16px] overflow-hidden bg-[#f4f2ef]">
-                <img
-                  src={product.images[0]}
-                  alt={product.name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-center"
-                />
+                {(() => {
+                  const colorFx = getColorVisualEffect(selectedColor, product.colors[0]);
+                  return (
+                    <>
+                      <img
+                        src={product.images[0]}
+                        alt={`${product.name} in ${selectedColor}`}
+                        referrerPolicy="no-referrer"
+                        style={{ filter: colorFx.filter }}
+                        className="w-full h-full object-cover object-center transition-all duration-300"
+                      />
+                      {colorFx.overlayColor && (
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 pointer-events-none transition-all duration-300"
+                          style={{
+                            backgroundColor: colorFx.overlayColor,
+                            opacity: colorFx.overlayOpacity,
+                            mixBlendMode: colorFx.blendMode,
+                          }}
+                        />
+                      )}
+                    </>
+                  );
+                })()}
+                {selectedColor && (
+                  <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 bg-white/90 backdrop-blur-sm text-[#191716] text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm">
+                    <span
+                      className="w-3 h-3 rounded-full border border-stone-300"
+                      style={{ backgroundColor: getColorHex(selectedColor) }}
+                    />
+                    {selectedColor}
+                  </span>
+                )}
                 {discountPct > 0 && (
                   <span className="absolute top-3 left-3 bg-[#1f8a4c] text-white text-xs font-bold px-2.5 py-1 rounded-full tabular-nums">
                     Save {discountPct}%
@@ -221,14 +250,18 @@ export function ProductDetailModal() {
                         key={color}
                         type="button"
                         onClick={() => setSelectedColor(color)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors ${
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-medium border transition-all ${
                           selectedColor === color
-                            ? 'bg-[#f4e9dc] text-[#191716] border-[#b98a4b]'
+                            ? 'bg-[#f4e9dc] text-[#191716] border-[#b98a4b] ring-1 ring-[#b98a4b]'
                             : 'bg-white text-stone-700 border-stone-300 hover:border-stone-500'
                         }`}
                       >
-                        {selectedColor === color && <Check className="w-3.5 h-3.5 text-[#b98a4b]" />}
+                        <span
+                          className="w-4 h-4 rounded-full border border-stone-300 shrink-0"
+                          style={{ backgroundColor: getColorHex(color) }}
+                        />
                         {color}
+                        {selectedColor === color && <Check className="w-3.5 h-3.5 text-[#b98a4b]" />}
                       </button>
                     ))}
                   </div>

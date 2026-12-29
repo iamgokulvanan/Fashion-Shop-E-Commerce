@@ -1,3 +1,4 @@
+import React, { Suspense, lazy } from 'react';
 import {
   ArrowRight,
   Heart,
@@ -6,39 +7,65 @@ import {
   ShoppingCart,
   User as UserIcon,
 } from 'lucide-react';
-import { AdminDashboard } from './components/AdminDashboard';
-import { AuthModal } from './components/AuthModal';
-import { CartDrawer } from './components/CartDrawer';
 import { CategoryStrip } from './components/CategoryStrip';
-import { CheckoutModal } from './components/CheckoutModal';
 import { Header } from './components/Header';
-import {
-  AboutView,
-  ContactView,
-  NotFoundView,
-  PrivacyView,
-  ShippingView,
-  TermsView,
-} from './components/InfoPages';
-import { ProductCard } from './components/ProductCard';
-import { ProductDetailModal } from './components/ProductDetailModal';
-import { NewsletterFooter, PromoBanners } from './components/PromoAndNewsletter';
-import { ShopView } from './components/ShopView';
-import { WishlistDrawer } from './components/WishlistDrawer';
-import { StoreProvider, useStore } from './context/StoreContext';
 import { HeroBanner } from './components/HeroBanner';
+import { ProductCard } from './components/ProductCard';
+import { NewsletterFooter, PromoBanners } from './components/PromoAndNewsletter';
+import { StoreProvider, useStore } from './context/StoreContext';
+
+// Code-split secondary views and modals so the initial homepage loads fast
+const ShopView = lazy(() => import('./components/ShopView').then((m) => ({ default: m.ShopView })));
+const AdminDashboard = lazy(() =>
+  import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const CartDrawer = lazy(() =>
+  import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
+const WishlistDrawer = lazy(() =>
+  import('./components/WishlistDrawer').then((m) => ({ default: m.WishlistDrawer }))
+);
+const CheckoutModal = lazy(() =>
+  import('./components/CheckoutModal').then((m) => ({ default: m.CheckoutModal }))
+);
+const ProductDetailModal = lazy(() =>
+  import('./components/ProductDetailModal').then((m) => ({ default: m.ProductDetailModal }))
+);
+const AboutView = lazy(() =>
+  import('./components/InfoPages').then((m) => ({ default: m.AboutView }))
+);
+const ContactView = lazy(() =>
+  import('./components/InfoPages').then((m) => ({ default: m.ContactView }))
+);
+const PrivacyView = lazy(() =>
+  import('./components/InfoPages').then((m) => ({ default: m.PrivacyView }))
+);
+const TermsView = lazy(() =>
+  import('./components/InfoPages').then((m) => ({ default: m.TermsView }))
+);
+const ShippingView = lazy(() =>
+  import('./components/InfoPages').then((m) => ({ default: m.ShippingView }))
+);
+const NotFoundView = lazy(() =>
+  import('./components/InfoPages').then((m) => ({ default: m.NotFoundView }))
+);
 
 function HomeView() {
   const { products, loadingCatalog, navigateToShop } = useStore();
   const trending = products.filter((p) => p.trending).slice(0, 6);
-  const displayProducts = trending.length >= 6 ? trending : products.slice(0, 6);
+  const displayTrending = trending.length >= 6 ? trending : products.slice(0, 6);
+  const trendingIds = new Set(displayTrending.map((p) => p.id));
+  const newArrivals = products.filter((p) => !trendingIds.has(p.id)).slice(0, 6);
 
   return (
     <main className="flex-1 w-full">
       <HeroBanner />
       <CategoryStrip />
 
-      {/* Trending Products 6-column row matching reference */}
+      {/* Trending Products 6-column row */}
       <section
         aria-label="Trending products"
         className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4"
@@ -52,7 +79,7 @@ function HomeView() {
             onClick={() => navigateToShop({ category: 'all' })}
             className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#b98a4b] hover:text-[#9c7138] transition-colors whitespace-nowrap shrink-0"
           >
-            <span>View All</span>
+            <span>View All ({products.length})</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -68,7 +95,7 @@ function HomeView() {
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-            {displayProducts.map((product) => (
+            {displayTrending.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
@@ -76,6 +103,33 @@ function HomeView() {
       </section>
 
       <PromoBanners />
+
+      {/* New Arrivals 6-column row */}
+      {!loadingCatalog && newArrivals.length > 0 && (
+        <section
+          aria-label="New arrivals"
+          className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-8"
+        >
+          <div className="flex items-center justify-between gap-4 mb-3.5">
+            <h2 className="font-display text-[22px] sm:text-[26px] font-bold text-[#191716] tracking-tight">
+              New Arrivals
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigateToShop({ category: 'all' })}
+              className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#b98a4b] hover:text-[#9c7138] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Shop All</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            {newArrivals.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
@@ -193,40 +247,53 @@ function MobileBottomNav() {
   );
 }
 
+function PageFallback() {
+  return (
+    <main className="flex-1 max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
+      <div className="h-64 rounded-[18px] bg-stone-100 animate-pulse" />
+    </main>
+  );
+}
+
 function AppShell() {
-  const { activePage } = useStore();
+  const { activePage, selectedProductId, cartOpen, wishlistOpen, checkoutOpen, authOpen } =
+    useStore();
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#191716] pb-16 lg:pb-0">
       <Header />
 
-      {activePage === 'home' && <HomeView />}
-      {activePage === 'shop' && <ShopView />}
-      {activePage === 'about' && <AboutView />}
-      {activePage === 'contact' && <ContactView />}
-      {activePage === 'privacy' && <PrivacyView />}
-      {activePage === 'terms' && <TermsView />}
-      {activePage === 'shipping' && <ShippingView />}
-      {activePage === 'admin' && <AdminDashboard />}
-      {![
-        'home',
-        'shop',
-        'about',
-        'contact',
-        'privacy',
-        'terms',
-        'shipping',
-        'admin',
-      ].includes(activePage) && <NotFoundView />}
+      <Suspense fallback={<PageFallback />}>
+        {activePage === 'home' && <HomeView />}
+        {activePage === 'shop' && <ShopView />}
+        {activePage === 'about' && <AboutView />}
+        {activePage === 'contact' && <ContactView />}
+        {activePage === 'privacy' && <PrivacyView />}
+        {activePage === 'terms' && <TermsView />}
+        {activePage === 'shipping' && <ShippingView />}
+        {activePage === 'admin' && <AdminDashboard />}
+        {![
+          'home',
+          'shop',
+          'about',
+          'contact',
+          'privacy',
+          'terms',
+          'shipping',
+          'admin',
+        ].includes(activePage) && <NotFoundView />}
+      </Suspense>
 
       <NewsletterFooter />
       <MobileBottomNav />
 
-      <ProductDetailModal />
-      <CartDrawer />
-      <WishlistDrawer />
-      <CheckoutModal />
-      <AuthModal />
+      <Suspense fallback={null}>
+        {selectedProductId && <ProductDetailModal />}
+        {cartOpen && <CartDrawer />}
+        {wishlistOpen && <WishlistDrawer />}
+        {checkoutOpen && <CheckoutModal />}
+        {authOpen && <AuthModal />}
+      </Suspense>
       <ToastBanner />
     </div>
   );

@@ -107,6 +107,12 @@ export function AuthModal() {
       setTab(authInitialTab === ('orders' as TabKey) ? 'orders' : 'profile');
       loadAccountData();
     } else {
+      try {
+        const lastEmail = window.localStorage.getItem('fashionhub_last_email');
+        if (lastEmail && !email) setEmail(lastEmail);
+      } catch {
+        // Ignore storage restrictions
+      }
       setTab(authInitialTab === 'profile' ? 'login' : authInitialTab);
     }
   }, [authOpen, authInitialTab, user]);
@@ -129,6 +135,11 @@ export function AuthModal() {
     setLoading(true);
     try {
       const res = await api.login(email.trim(), password);
+      try {
+        window.localStorage.setItem('fashionhub_last_email', res.data.user.email);
+      } catch {
+        // Ignore
+      }
       await syncGuestDataAfterAuth(res.data.token, res.data.user);
       showToast(`Welcome back, ${res.data.user.name}!`);
       setPassword('');
@@ -169,6 +180,11 @@ export function AuthModal() {
         phone: phone.trim(),
         address: address.trim(),
       });
+      try {
+        window.localStorage.setItem('fashionhub_last_email', res.data.user.email);
+      } catch {
+        // Ignore
+      }
       await syncGuestDataAfterAuth(res.data.token, res.data.user);
       showToast(`Welcome to FashionHub, ${res.data.user.name}!`);
       setPassword('');

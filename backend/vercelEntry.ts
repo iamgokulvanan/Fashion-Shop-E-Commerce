@@ -1,4 +1,4 @@
-import { createApiApp } from '../backend/app';
+import { createApiApp } from './app';
 
 const app = createApiApp();
 
