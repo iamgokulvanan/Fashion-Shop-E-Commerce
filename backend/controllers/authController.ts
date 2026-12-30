@@ -95,6 +95,11 @@ export async function login(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    if (user.isBlocked && user.role !== 'admin') {
+      sendError(res, 403, 'Your account has been suspended by the store administrator.');
+      return;
+    }
+
     const publicUser = storeService.toPublicUser(user);
     const token = signAuthToken(publicUser);
     setAuthCookie(res, token);

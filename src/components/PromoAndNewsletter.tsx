@@ -244,7 +244,10 @@ export function NewsletterFooter() {
             </button>
             <button
               type="button"
-              onClick={() => openAuth('admin-setup')}
+              onClick={() => {
+                setActivePage('admin');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               className="hover:text-white transition-colors"
             >
               Store Admin

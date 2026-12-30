@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import {
   ArrowRight,
   Heart,
@@ -256,12 +256,24 @@ function PageFallback() {
 }
 
 function AppShell() {
-  const { activePage, selectedProductId, cartOpen, wishlistOpen, checkoutOpen, authOpen } =
+  const { activePage, setActivePage, selectedProductId, cartOpen, wishlistOpen, checkoutOpen, authOpen } =
     useStore();
 
+  useEffect(() => {
+    if (window.location.pathname === '/admin') {
+      setActivePage('admin');
+    }
+  }, [setActivePage]);
+
+  const isAdminView = activePage === 'admin';
+
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#191716] pb-16 lg:pb-0">
-      <Header />
+    <div
+      className={`min-h-screen flex flex-col bg-white text-[#191716] ${
+        isAdminView ? '' : 'pb-16 lg:pb-0'
+      }`}
+    >
+      {!isAdminView && <Header />}
 
       <Suspense fallback={<PageFallback />}>
         {activePage === 'home' && <HomeView />}
@@ -284,8 +296,8 @@ function AppShell() {
         ].includes(activePage) && <NotFoundView />}
       </Suspense>
 
-      <NewsletterFooter />
-      <MobileBottomNav />
+      {!isAdminView && <NewsletterFooter />}
+      {!isAdminView && <MobileBottomNav />}
 
       <Suspense fallback={null}>
         {selectedProductId && <ProductDetailModal />}

@@ -67,6 +67,10 @@ export async function verifyToken(
       sendError(res, 401, 'Account associated with this session no longer exists.');
       return;
     }
+    if (user.isBlocked && user.role !== 'admin') {
+      sendError(res, 403, 'Your account has been suspended. Please contact customer support.');
+      return;
+    }
     req.user = storeService.toPublicUser(user);
     next();
   } catch {

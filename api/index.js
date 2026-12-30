@@ -895,6 +895,7 @@ function mapPrismaUser(u) {
     phone: u.phone,
     address: u.address,
     role: u.role,
+    isBlocked: Boolean(u.isBlocked),
     resetTokenHash: u.resetTokenHash,
     resetTokenExpiresAt: u.resetTokenExpiresAt ? u.resetTokenExpiresAt.toISOString() : null,
     createdAt: u.createdAt.toISOString()
@@ -1073,6 +1074,7 @@ var StoreService = class {
       phone: user.phone,
       address: user.address,
       role: user.role,
+      isBlocked: Boolean(user.isBlocked),
       createdAt: user.createdAt
     };
   }
@@ -1145,6 +1147,7 @@ var StoreService = class {
             ...patch.phone !== void 0 ? { phone: patch.phone } : {},
             ...patch.address !== void 0 ? { address: patch.address } : {},
             ...patch.role !== void 0 ? { role: patch.role } : {},
+            ...patch.isBlocked !== void 0 ? { isBlocked: patch.isBlocked } : {},
             ...patch.resetTokenHash !== void 0 ? { resetTokenHash: patch.resetTokenHash } : {},
             ...patch.resetTokenExpiresAt !== void 0 ? {
               resetTokenExpiresAt: patch.resetTokenExpiresAt ? new Date(patch.resetTokenExpiresAt) : null
@@ -2201,6 +2204,10 @@ async function verifyToken(req, res, next) {
       sendError(res, 401, "Account associated with this session no longer exists.");
       return;
     }
+    if (user.isBlocked && user.role !== "admin") {
+      sendError(res, 403, "Your account has been suspended. Please contact customer support.");
+      return;
+    }
     req.user = storeService.toPublicUser(user);
     next();
   } catch {
@@ -2277,6 +2284,7 @@ var addressRoutes_default = router;
 
 // backend/routes/adminRoutes.ts
 import { Router as Router2 } from "express";
+import { body as body2 } from "express-validator";
 
 // backend/utils/pricing.ts
 var FREE_SHIPPING_THRESHOLD = 999;
@@ -2456,7 +2464,8 @@ var ALLOWED_STATUSES = [
   "shipped",
   "out_for_delivery",
   "delivered",
-  "cancelled"
+  "cancelled",
+  "returned"
 ];
 async function createOrder(req, res) {
   const userId = req.user.id;
@@ -2588,12 +2597,13 @@ async function updateOrderStatus(req, res) {
     sendError(res, 404, "Order not found.");
     return;
   }
-  if (status === "cancelled" && order.orderStatus !== "cancelled") {
+  if ((status === "cancelled" || status === "returned") && order.orderStatus !== "cancelled" && order.orderStatus !== "returned") {
     await storeService.restoreStockForOrder(order);
   }
   const updated = await storeService.updateOrder(order.id, {
     orderStatus: status,
-    ...status === "delivered" && order.paymentMethod === "cod" ? { paymentStatus: "paid" } : {}
+    ...status === "delivered" && order.paymentMethod === "cod" ? { paymentStatus: "paid" } : {},
+    ...status === "returned" && order.paymentStatus === "paid" ? { paymentStatus: "refunded" } : {}
   });
   sendSuccess(res, 200, "Order status updated.", updated);
 }
@@ -2628,6 +2638,10 @@ async function cancelOrder(req, res) {
 }
 
 // backend/controllers/adminController.ts
+function csvCell(value) {
+  const s = String(value ?? "");
+  return `"${s.replace(/"/g, '""')}"`;
+}
 async function getDashboardStats(_req, res) {
   const [orders, products, users, coupons] = await Promise.all([
     storeService.listOrders(),
@@ -2635,18 +2649,58 @@ async function getDashboardStats(_req, res) {
     storeService.listUsers(),
     storeService.listCoupons()
   ]);
-  const nonCancelled = orders.filter((o) => o.orderStatus !== "cancelled");
+  const nonCancelled = orders.filter(
+    (o) => o.orderStatus !== "cancelled" && o.orderStatus !== "returned"
+  );
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid");
   const pendingOrders = orders.filter(
     (o) => o.orderStatus === "pending" || o.orderStatus === "confirmed" || o.orderStatus === "processing"
   ).length;
   const deliveredOrders = orders.filter((o) => o.orderStatus === "delivered").length;
+  const cancelledOrders = orders.filter((o) => o.orderStatus === "cancelled").length;
+  const returnedOrders = orders.filter((o) => o.orderStatus === "returned").length;
   const totalRevenue = paidOrders.reduce((sum, o) => sum + o.totalAmount, 0);
   const totalSales = nonCancelled.reduce(
     (sum, o) => sum + o.products.reduce((lineSum, item) => lineSum + item.quantity, 0),
     0
   );
   const now = /* @__PURE__ */ new Date();
+  const thirtyDaysAgo = now.getTime() - 30 * 24 * 60 * 60 * 1e3;
+  const newCustomers30d = users.filter(
+    (u) => u.role === "customer" && new Date(u.createdAt).getTime() >= thirtyDaysAgo
+  ).length;
+  const dailyMap = /* @__PURE__ */ new Map();
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-US", { weekday: "short" });
+    dailyMap.set(key, { label, revenue: 0, orders: 0 });
+  }
+  for (const order of nonCancelled) {
+    const key = new Date(order.createdAt).toISOString().slice(0, 10);
+    const bucket = dailyMap.get(key);
+    if (bucket) {
+      bucket.orders += 1;
+      if (order.paymentStatus === "paid" || order.orderStatus === "delivered") {
+        bucket.revenue += order.totalAmount;
+      }
+    }
+  }
+  const weeklySales = [];
+  for (let w = 3; w >= 0; w -= 1) {
+    const end = now.getTime() - w * 7 * 24 * 60 * 60 * 1e3;
+    const start = end - 7 * 24 * 60 * 60 * 1e3;
+    const matching = nonCancelled.filter((o) => {
+      const ts = new Date(o.createdAt).getTime();
+      return ts >= start && ts < end + 1e3;
+    });
+    weeklySales.push({
+      label: w === 0 ? "This wk" : `${w}w ago`,
+      orders: matching.length,
+      revenue: matching.filter((o) => o.paymentStatus === "paid" || o.orderStatus === "delivered").reduce((sum, o) => sum + o.totalAmount, 0)
+    });
+  }
   const monthlyMap = /* @__PURE__ */ new Map();
   for (let i = 5; i >= 0; i -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -2665,6 +2719,58 @@ async function getDashboardStats(_req, res) {
       }
     }
   }
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const salesAgg = /* @__PURE__ */ new Map();
+  for (const order of nonCancelled) {
+    for (const item of order.products) {
+      const cur = salesAgg.get(item.productId) || { unitsSold: 0, revenue: 0 };
+      cur.unitsSold += item.quantity;
+      cur.revenue += item.unitPrice * item.quantity;
+      salesAgg.set(item.productId, cur);
+    }
+  }
+  const topProducts = Array.from(salesAgg.entries()).map(([productId, agg]) => {
+    const p = productMap.get(productId);
+    return {
+      productId,
+      name: p?.name || "Product",
+      category: p?.category || "other",
+      image: p?.images[0] || "",
+      unitsSold: agg.unitsSold,
+      revenue: agg.revenue,
+      stock: p?.stock ?? 0
+    };
+  }).sort((a, b) => b.unitsSold - a.unitsSold || b.revenue - a.revenue).slice(0, 6);
+  const lowStockProducts = products.filter((p) => p.stock > 0 && p.stock <= 10);
+  const outOfStockProducts = products.filter((p) => p.stock <= 0);
+  const notifications = [];
+  for (const p of outOfStockProducts.slice(0, 3)) {
+    notifications.push({
+      id: `oos_${p.id}`,
+      type: "out_of_stock",
+      title: `Out of stock: ${p.name}`,
+      detail: `Restock needed in ${p.category} category.`,
+      createdAt: p.createdAt
+    });
+  }
+  for (const p of lowStockProducts.slice(0, 4)) {
+    notifications.push({
+      id: `low_${p.id}`,
+      type: "low_stock",
+      title: `Low stock: ${p.name}`,
+      detail: `Only ${p.stock} unit(s) remaining.`,
+      createdAt: p.createdAt
+    });
+  }
+  for (const o of orders.filter((ord) => ord.orderStatus === "pending").slice(0, 4)) {
+    notifications.push({
+      id: `ord_${o.id}`,
+      type: "pending_order",
+      title: `Pending order ${o.orderNumber}`,
+      detail: `${o.shippingAddress.fullName} \xB7 \u20B9${Math.round(o.totalAmount).toLocaleString("en-IN")}`,
+      createdAt: o.createdAt
+    });
+  }
   sendSuccess(res, 200, "Admin dashboard stats loaded.", {
     totalSales,
     totalRevenue,
@@ -2673,14 +2779,161 @@ async function getDashboardStats(_req, res) {
     totalOrders: orders.length,
     pendingOrders,
     deliveredOrders,
+    cancelledOrders,
+    returnedOrders,
     activeCoupons: coupons.filter((c) => c.active).length,
-    lowStockCount: products.filter((p) => p.stock <= 10).length,
+    lowStockCount: lowStockProducts.length,
+    outOfStockCount: outOfStockProducts.length,
+    newCustomers30d,
+    dailySales: Array.from(dailyMap.values()),
+    weeklySales,
     monthlyRevenue: Array.from(monthlyMap.values()),
+    topProducts,
+    notifications,
     recentOrders: orders.slice(0, 8)
   });
 }
 async function getAdminUsers(_req, res) {
-  sendSuccess(res, 200, "Users loaded.", await storeService.listUsers());
+  const [users, orders] = await Promise.all([storeService.listUsers(), storeService.listOrders()]);
+  const enriched = users.map((u) => {
+    const userOrders = orders.filter((o) => o.userId === u.id);
+    const totalSpent = userOrders.filter((o) => o.orderStatus !== "cancelled" && o.orderStatus !== "returned").reduce((sum, o) => sum + o.totalAmount, 0);
+    return {
+      ...u,
+      orderCount: userOrders.length,
+      totalSpent,
+      lastOrderAt: userOrders[0]?.createdAt || null
+    };
+  });
+  sendSuccess(res, 200, "Customers loaded.", enriched);
+}
+async function getCustomerOrders(req, res) {
+  const user = await storeService.findUserById(req.params.id);
+  if (!user) {
+    sendError(res, 404, "Customer not found.");
+    return;
+  }
+  const orders = await storeService.listOrdersByUser(user.id);
+  sendSuccess(res, 200, "Customer orders loaded.", {
+    customer: storeService.toPublicUser(user),
+    orders
+  });
+}
+async function toggleCustomerBlocked(req, res) {
+  const targetId = req.params.id;
+  if (req.user && req.user.id === targetId) {
+    sendError(res, 400, "You cannot block your own administrator account.");
+    return;
+  }
+  const target = await storeService.findUserById(targetId);
+  if (!target) {
+    sendError(res, 404, "Customer not found.");
+    return;
+  }
+  if (target.role === "admin") {
+    sendError(res, 400, "Administrator accounts cannot be blocked from customer management.");
+    return;
+  }
+  const isBlocked = Boolean(req.body.isBlocked);
+  const updated = await storeService.updateUser(targetId, { isBlocked });
+  if (!updated) {
+    sendError(res, 404, "Customer not found.");
+    return;
+  }
+  sendSuccess(
+    res,
+    200,
+    isBlocked ? "Customer account suspended." : "Customer account reactivated.",
+    storeService.toPublicUser(updated)
+  );
+}
+async function updateProductStock(req, res) {
+  const stock = Math.max(0, Math.floor(Number(req.body.stock)));
+  if (Number.isNaN(stock)) {
+    sendError(res, 400, "Valid stock quantity is required.");
+    return;
+  }
+  const updated = await storeService.updateProduct(req.params.id, { stock });
+  if (!updated) {
+    sendError(res, 404, "Product not found.");
+    return;
+  }
+  sendSuccess(res, 200, "Stock quantity updated.", updated);
+}
+async function exportReportCsv(req, res) {
+  const type = String(req.params.type || "orders").toLowerCase();
+  if (type === "inventory") {
+    const products = await storeService.listProducts();
+    const lines2 = [
+      ["Product ID", "Name", "Category", "Brand", "Price (INR)", "Discount Price", "Stock", "Status", "Rating"].map(csvCell).join(","),
+      ...products.map(
+        (p) => [
+          p.id,
+          p.name,
+          p.category,
+          p.brand,
+          p.price,
+          p.discountPrice ?? "",
+          p.stock,
+          p.stock <= 0 ? "Out of Stock" : p.stock <= 10 ? "Low Stock" : "In Stock",
+          p.rating
+        ].map(csvCell).join(",")
+      )
+    ];
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="fashionhub-inventory-report.csv"');
+    res.send(lines2.join("\n"));
+    return;
+  }
+  if (type === "customers") {
+    const [users, orders2] = await Promise.all([storeService.listUsers(), storeService.listOrders()]);
+    const lines2 = [
+      ["User ID", "Name", "Email", "Phone", "Role", "Status", "Orders", "Total Spent (INR)", "Joined"].map(csvCell).join(","),
+      ...users.map((u) => {
+        const userOrders = orders2.filter((o) => o.userId === u.id);
+        const spent = userOrders.filter((o) => o.orderStatus !== "cancelled" && o.orderStatus !== "returned").reduce((sum, o) => sum + o.totalAmount, 0);
+        return [
+          u.id,
+          u.name,
+          u.email,
+          u.phone,
+          u.role,
+          u.isBlocked ? "Blocked" : "Active",
+          userOrders.length,
+          spent,
+          u.createdAt
+        ].map(csvCell).join(",");
+      })
+    ];
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="fashionhub-customers-report.csv"');
+    res.send(lines2.join("\n"));
+    return;
+  }
+  const orders = await storeService.listOrders();
+  const lines = [
+    ["Order Number", "Customer", "City", "Items", "Subtotal", "Discount", "Coupon", "Shipping", "Total (INR)", "Payment Method", "Payment Status", "Order Status", "Date"].map(csvCell).join(","),
+    ...orders.map(
+      (o) => [
+        o.orderNumber,
+        o.shippingAddress.fullName,
+        o.shippingAddress.city,
+        o.products.reduce((s, i) => s + i.quantity, 0),
+        o.subtotal,
+        o.discountAmount || 0,
+        o.couponCode || "",
+        o.shippingFee,
+        o.totalAmount,
+        o.paymentMethod,
+        o.paymentStatus,
+        o.orderStatus,
+        o.createdAt
+      ].map(csvCell).join(",")
+    )
+  ];
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="fashionhub-orders-report.csv"');
+  res.send(lines.join("\n"));
 }
 async function getAdminOrders(_req, res) {
   sendSuccess(res, 200, "Orders loaded.", await storeService.listOrders());
@@ -2708,15 +2961,29 @@ router2.use(verifyToken, requireRole("admin"));
 router2.get("/dashboard", getDashboardStats);
 router2.get("/users", getAdminUsers);
 router2.get("/customers", getAdminUsers);
+router2.get("/customers/:id/orders", getCustomerOrders);
+router2.patch(
+  "/customers/:id/status",
+  [body2("isBlocked").isBoolean()],
+  validateRequest,
+  toggleCustomerBlocked
+);
 router2.get("/orders", getAdminOrders);
 router2.get("/products", getAdminProducts);
+router2.patch(
+  "/products/:id/stock",
+  [body2("stock").isInt({ min: 0 }).withMessage("Stock must be 0 or greater.")],
+  validateRequest,
+  updateProductStock
+);
 router2.put("/orders/:id/status", updateOrderStatus);
 router2.delete("/users/:id", deleteAdminUser);
+router2.get("/reports/:type", exportReportCsv);
 var adminRoutes_default = router2;
 
 // backend/routes/authRoutes.ts
 import { Router as Router3 } from "express";
-import { body as body2 } from "express-validator";
+import { body as body3 } from "express-validator";
 
 // backend/controllers/authController.ts
 import crypto4 from "crypto";
@@ -2795,6 +3062,10 @@ async function login(req, res) {
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       sendError(res, 401, "Invalid email or password.");
+      return;
+    }
+    if (user.isBlocked && user.role !== "admin") {
+      sendError(res, 403, "Your account has been suspended by the store administrator.");
       return;
     }
     const publicUser = storeService.toPublicUser(user);
@@ -2970,11 +3241,11 @@ router3.post(
   "/register",
   authLimiter,
   [
-    body2("name").trim().isLength({ min: 2, max: 100 }).withMessage("Name must be between 2 and 100 characters."),
-    body2("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid email address."),
-    body2("password").isLength({ min: 8 }).withMessage("Password must be at least 8 characters long."),
-    body2("phone").optional().trim().isLength({ max: 24 }),
-    body2("address").optional().trim().isLength({ max: 300 })
+    body3("name").trim().isLength({ min: 2, max: 100 }).withMessage("Name must be between 2 and 100 characters."),
+    body3("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid email address."),
+    body3("password").isLength({ min: 8 }).withMessage("Password must be at least 8 characters long."),
+    body3("phone").optional().trim().isLength({ max: 24 }),
+    body3("address").optional().trim().isLength({ max: 300 })
   ],
   validateRequest,
   register
@@ -2983,8 +3254,8 @@ router3.post(
   "/login",
   authLimiter,
   [
-    body2("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid email address."),
-    body2("password").notEmpty().withMessage("Password is required.")
+    body3("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid email address."),
+    body3("password").notEmpty().withMessage("Password is required.")
   ],
   validateRequest,
   login
@@ -2996,9 +3267,9 @@ router3.put(
   "/profile",
   verifyToken,
   [
-    body2("name").optional().trim().isLength({ min: 2, max: 100 }),
-    body2("phone").optional().trim().isLength({ max: 24 }),
-    body2("address").optional().trim().isLength({ max: 300 })
+    body3("name").optional().trim().isLength({ min: 2, max: 100 }),
+    body3("phone").optional().trim().isLength({ max: 24 }),
+    body3("address").optional().trim().isLength({ max: 300 })
   ],
   validateRequest,
   updateProfile
@@ -3007,8 +3278,8 @@ router3.put(
   "/change-password",
   verifyToken,
   [
-    body2("currentPassword").notEmpty().withMessage("Current password is required."),
-    body2("newPassword").isLength({ min: 8 }).withMessage("New password must be at least 8 characters long.")
+    body3("currentPassword").notEmpty().withMessage("Current password is required."),
+    body3("newPassword").isLength({ min: 8 }).withMessage("New password must be at least 8 characters long.")
   ],
   validateRequest,
   changePassword
@@ -3016,7 +3287,7 @@ router3.put(
 router3.post(
   "/forgot-password",
   authLimiter,
-  [body2("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid email address.")],
+  [body3("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid email address.")],
   validateRequest,
   forgotPassword
 );
@@ -3024,8 +3295,8 @@ router3.post(
   "/reset-password",
   authLimiter,
   [
-    body2("token").trim().notEmpty().withMessage("Reset token is required."),
-    body2("newPassword").isLength({ min: 8 }).withMessage("New password must be at least 8 characters long.")
+    body3("token").trim().notEmpty().withMessage("Reset token is required."),
+    body3("newPassword").isLength({ min: 8 }).withMessage("New password must be at least 8 characters long.")
   ],
   validateRequest,
   resetPassword
@@ -3035,9 +3306,9 @@ router3.post(
   "/admin/setup",
   authLimiter,
   [
-    body2("name").optional().trim().isLength({ min: 2, max: 100 }),
-    body2("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid admin email."),
-    body2("password").isLength({ min: 8 }).withMessage("Admin password must be at least 8 characters.")
+    body3("name").optional().trim().isLength({ min: 2, max: 100 }),
+    body3("email").trim().isEmail().toLowerCase().withMessage("Please provide a valid admin email."),
+    body3("password").isLength({ min: 8 }).withMessage("Admin password must be at least 8 characters.")
   ],
   validateRequest,
   setupInitialAdmin
@@ -3046,7 +3317,7 @@ var authRoutes_default = router3;
 
 // backend/routes/cartRoutes.ts
 import { Router as Router4 } from "express";
-import { body as body3 } from "express-validator";
+import { body as body4 } from "express-validator";
 
 // backend/controllers/cartController.ts
 async function formatCart(userId) {
@@ -3149,8 +3420,8 @@ router4.get("/", getCart);
 router4.post(
   ["/", "/add"],
   [
-    body3("productId").trim().notEmpty().withMessage("Product ID is required."),
-    body3("quantity").optional().isInt({ min: 1, max: 20 }).withMessage("Quantity must be between 1 and 20.")
+    body4("productId").trim().notEmpty().withMessage("Product ID is required."),
+    body4("quantity").optional().isInt({ min: 1, max: 20 }).withMessage("Quantity must be between 1 and 20.")
   ],
   validateRequest,
   addToCart
@@ -3158,15 +3429,15 @@ router4.post(
 router4.put(
   "/update",
   [
-    body3("productId").trim().notEmpty().withMessage("Product ID is required."),
-    body3("quantity").isInt({ min: 0, max: 20 }).withMessage("Quantity must be between 0 and 20.")
+    body4("productId").trim().notEmpty().withMessage("Product ID is required."),
+    body4("quantity").isInt({ min: 0, max: 20 }).withMessage("Quantity must be between 0 and 20.")
   ],
   validateRequest,
   updateCartItem
 );
 router4.put(
   "/:productId",
-  [body3("quantity").isInt({ min: 0, max: 20 }).withMessage("Quantity must be between 0 and 20.")],
+  [body4("quantity").isInt({ min: 0, max: 20 }).withMessage("Quantity must be between 0 and 20.")],
   validateRequest,
   (req, res) => {
     req.body.productId = req.params.productId;
@@ -3179,7 +3450,7 @@ var cartRoutes_default = router4;
 
 // backend/routes/categoryRoutes.ts
 import { Router as Router5 } from "express";
-import { body as body4 } from "express-validator";
+import { body as body5 } from "express-validator";
 
 // backend/controllers/categoryController.ts
 async function listCategories(_req, res) {
@@ -3226,9 +3497,9 @@ router5.post(
   verifyToken,
   requireRole("admin"),
   [
-    body4("name").trim().isLength({ min: 2, max: 80 }).withMessage("Category name is required."),
-    body4("slug").optional().trim().isLength({ max: 60 }),
-    body4("description").optional().trim().isLength({ max: 300 })
+    body5("name").trim().isLength({ min: 2, max: 80 }).withMessage("Category name is required."),
+    body5("slug").optional().trim().isLength({ max: 60 }),
+    body5("description").optional().trim().isLength({ max: 300 })
   ],
   validateRequest,
   createCategory
@@ -3238,13 +3509,13 @@ var categoryRoutes_default = router5;
 
 // backend/routes/couponRoutes.ts
 import { Router as Router6 } from "express";
-import { body as body5 } from "express-validator";
+import { body as body6 } from "express-validator";
 var router6 = Router6();
 router6.get("/active", listActiveCoupons);
 router6.post(
   "/validate",
   verifyToken,
-  [body5("code").trim().isLength({ min: 2, max: 40 }).withMessage("Coupon code is required.")],
+  [body6("code").trim().isLength({ min: 2, max: 40 }).withMessage("Coupon code is required.")],
   validateRequest,
   applyCoupon
 );
@@ -3254,9 +3525,9 @@ router6.post(
   verifyToken,
   requireRole("admin"),
   [
-    body5("code").trim().isLength({ min: 3, max: 40 }).withMessage("Code must be 3-40 characters."),
-    body5("discountType").isIn(["percentage", "fixed"]).withMessage("Type must be percentage or fixed."),
-    body5("discountValue").isFloat({ gt: 0 }).withMessage("Discount value must be greater than 0.")
+    body6("code").trim().isLength({ min: 3, max: 40 }).withMessage("Code must be 3-40 characters."),
+    body6("discountType").isIn(["percentage", "fixed"]).withMessage("Type must be percentage or fixed."),
+    body6("discountValue").isFloat({ gt: 0 }).withMessage("Discount value must be greater than 0.")
   ],
   validateRequest,
   adminCreateCoupon
@@ -3265,7 +3536,7 @@ router6.put(
   "/:id",
   verifyToken,
   requireRole("admin"),
-  [body5("active").isBoolean()],
+  [body6("active").isBoolean()],
   validateRequest,
   adminToggleCoupon
 );
@@ -3274,7 +3545,7 @@ var couponRoutes_default = router6;
 
 // backend/routes/newsletterRoutes.ts
 import { Router as Router7 } from "express";
-import { body as body6 } from "express-validator";
+import { body as body7 } from "express-validator";
 
 // backend/controllers/newsletterController.ts
 async function subscribeNewsletter(req, res) {
@@ -3293,7 +3564,7 @@ var router7 = Router7();
 router7.post(
   "/subscribe",
   authLimiter,
-  [body6("email").trim().isEmail().normalizeEmail().withMessage("Please enter a valid email address.")],
+  [body7("email").trim().isEmail().normalizeEmail().withMessage("Please enter a valid email address.")],
   validateRequest,
   subscribeNewsletter
 );
@@ -3301,20 +3572,20 @@ var newsletterRoutes_default = router7;
 
 // backend/routes/orderRoutes.ts
 import { Router as Router8 } from "express";
-import { body as body7 } from "express-validator";
+import { body as body8 } from "express-validator";
 var router8 = Router8();
 router8.use(verifyToken);
 router8.post(
   "/",
   [
-    body7("shippingAddress.fullName").trim().isLength({ min: 2, max: 100 }).withMessage("Full name is required."),
-    body7("shippingAddress.phone").trim().isLength({ min: 6, max: 24 }).withMessage("Valid phone number is required."),
-    body7("shippingAddress.street").trim().isLength({ min: 4, max: 200 }).withMessage("Street address is required."),
-    body7("shippingAddress.city").trim().isLength({ min: 2, max: 80 }).withMessage("City is required."),
-    body7("shippingAddress.state").trim().isLength({ min: 2, max: 80 }).withMessage("State is required."),
-    body7("shippingAddress.postalCode").trim().isLength({ min: 4, max: 16 }).withMessage("Postal code is required."),
-    body7("paymentMethod").isIn(["razorpay", "cod"]).withMessage("Payment method must be razorpay or cod."),
-    body7("couponCode").optional({ nullable: true }).trim().isLength({ max: 40 })
+    body8("shippingAddress.fullName").trim().isLength({ min: 2, max: 100 }).withMessage("Full name is required."),
+    body8("shippingAddress.phone").trim().isLength({ min: 6, max: 24 }).withMessage("Valid phone number is required."),
+    body8("shippingAddress.street").trim().isLength({ min: 4, max: 200 }).withMessage("Street address is required."),
+    body8("shippingAddress.city").trim().isLength({ min: 2, max: 80 }).withMessage("City is required."),
+    body8("shippingAddress.state").trim().isLength({ min: 2, max: 80 }).withMessage("State is required."),
+    body8("shippingAddress.postalCode").trim().isLength({ min: 4, max: 16 }).withMessage("Postal code is required."),
+    body8("paymentMethod").isIn(["razorpay", "cod"]).withMessage("Payment method must be razorpay or cod."),
+    body8("couponCode").optional({ nullable: true }).trim().isLength({ max: 40 })
   ],
   validateRequest,
   createOrder
@@ -3328,7 +3599,7 @@ var orderRoutes_default = router8;
 
 // backend/routes/paymentRoutes.ts
 import { Router as Router9 } from "express";
-import { body as body8 } from "express-validator";
+import { body as body9 } from "express-validator";
 
 // backend/controllers/paymentController.ts
 import crypto6 from "crypto";
@@ -3591,7 +3862,7 @@ router9.post(
   "/create-order",
   paymentLimiter,
   verifyToken,
-  [body8("orderId").trim().notEmpty().withMessage("Order ID is required.")],
+  [body9("orderId").trim().notEmpty().withMessage("Order ID is required.")],
   validateRequest,
   initiateRazorpayPayment
 );
@@ -3600,10 +3871,10 @@ router9.post(
   paymentLimiter,
   verifyToken,
   [
-    body8("orderId").trim().notEmpty().withMessage("Order ID is required."),
-    body8("razorpayOrderId").trim().notEmpty().withMessage("Razorpay order ID is required."),
-    body8("razorpayPaymentId").trim().notEmpty().withMessage("Razorpay payment ID is required."),
-    body8("razorpaySignature").trim().notEmpty().withMessage("Razorpay signature is required.")
+    body9("orderId").trim().notEmpty().withMessage("Order ID is required."),
+    body9("razorpayOrderId").trim().notEmpty().withMessage("Razorpay order ID is required."),
+    body9("razorpayPaymentId").trim().notEmpty().withMessage("Razorpay payment ID is required."),
+    body9("razorpaySignature").trim().notEmpty().withMessage("Razorpay signature is required.")
   ],
   validateRequest,
   verifyRazorpayPayment
@@ -3612,7 +3883,7 @@ router9.post(
   "/failed",
   paymentLimiter,
   verifyToken,
-  [body8("orderId").trim().notEmpty().withMessage("Order ID is required.")],
+  [body9("orderId").trim().notEmpty().withMessage("Order ID is required.")],
   validateRequest,
   markPaymentFailed
 );
@@ -3620,7 +3891,7 @@ var paymentRoutes_default = router9;
 
 // backend/routes/productRoutes.ts
 import { Router as Router10 } from "express";
-import { body as body9 } from "express-validator";
+import { body as body10 } from "express-validator";
 
 // backend/services/mediaService.ts
 import fs3 from "fs";
@@ -3920,8 +4191,8 @@ router10.post(
   "/:id/reviews",
   verifyToken,
   [
-    body9("rating").isInt({ min: 1, max: 5 }).withMessage("Rating must be between 1 and 5."),
-    body9("comment").trim().isLength({ min: 3, max: 1e3 }).withMessage("Please share a brief review (at least 3 characters).")
+    body10("rating").isInt({ min: 1, max: 5 }).withMessage("Rating must be between 1 and 5."),
+    body10("comment").trim().isLength({ min: 3, max: 1e3 }).withMessage("Please share a brief review (at least 3 characters).")
   ],
   validateRequest,
   addProductReview
@@ -3933,11 +4204,11 @@ router10.post(
   requireRole("admin"),
   imageUpload.array("images", 5),
   [
-    body9("name").trim().isLength({ min: 2, max: 140 }).withMessage("Product name is required."),
-    body9("description").trim().isLength({ min: 10, max: 2e3 }).withMessage("Product description must be at least 10 characters."),
-    body9("price").isFloat({ gt: 0 }).withMessage("Price must be a positive number."),
-    body9("category").trim().notEmpty().withMessage("Category is required."),
-    body9("stock").optional().isInt({ min: 0 }).withMessage("Stock must be zero or greater.")
+    body10("name").trim().isLength({ min: 2, max: 140 }).withMessage("Product name is required."),
+    body10("description").trim().isLength({ min: 10, max: 2e3 }).withMessage("Product description must be at least 10 characters."),
+    body10("price").isFloat({ gt: 0 }).withMessage("Price must be a positive number."),
+    body10("category").trim().notEmpty().withMessage("Category is required."),
+    body10("stock").optional().isInt({ min: 0 }).withMessage("Stock must be zero or greater.")
   ],
   validateRequest,
   createProduct
@@ -3948,8 +4219,8 @@ router10.put(
   requireRole("admin"),
   imageUpload.array("images", 5),
   [
-    body9("price").optional().isFloat({ gt: 0 }).withMessage("Price must be a positive number."),
-    body9("stock").optional().isInt({ min: 0 }).withMessage("Stock must be zero or greater.")
+    body10("price").optional().isFloat({ gt: 0 }).withMessage("Price must be a positive number."),
+    body10("stock").optional().isInt({ min: 0 }).withMessage("Stock must be zero or greater.")
   ],
   validateRequest,
   updateProduct
@@ -3959,7 +4230,7 @@ var productRoutes_default = router10;
 
 // backend/routes/wishlistRoutes.ts
 import { Router as Router11 } from "express";
-import { body as body10 } from "express-validator";
+import { body as body11 } from "express-validator";
 
 // backend/controllers/wishlistController.ts
 async function formatWishlist(userId) {
@@ -4002,7 +4273,7 @@ router11.use(verifyToken);
 router11.get("/", getWishlist);
 router11.post(
   ["/", "/add"],
-  [body10("productId").trim().notEmpty().withMessage("Product ID is required.")],
+  [body11("productId").trim().notEmpty().withMessage("Product ID is required.")],
   validateRequest,
   addToWishlist
 );

@@ -7,6 +7,7 @@ export interface User {
   phone: string;
   address: string;
   role: UserRole;
+  isBlocked?: boolean;
   createdAt: string;
 }
 
@@ -119,7 +120,8 @@ export type OrderStatus =
   | 'shipped'
   | 'out_for_delivery'
   | 'delivered'
-  | 'cancelled';
+  | 'cancelled'
+  | 'returned';
 
 export interface Order {
   id: string;
@@ -150,6 +152,36 @@ export interface Order {
   updatedAt: string;
 }
 
+export interface AdminCustomer extends User {
+  orderCount: number;
+  totalSpent: number;
+  lastOrderAt: string | null;
+}
+
+export interface AdminSalesPoint {
+  label: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface AdminTopProduct {
+  productId: string;
+  name: string;
+  category: string;
+  image: string;
+  unitsSold: number;
+  revenue: number;
+  stock: number;
+}
+
+export interface AdminNotification {
+  id: string;
+  type: 'low_stock' | 'out_of_stock' | 'pending_order';
+  title: string;
+  detail: string;
+  createdAt: string;
+}
+
 export interface AdminDashboardStats {
   totalSales: number;
   totalRevenue: number;
@@ -158,9 +190,17 @@ export interface AdminDashboardStats {
   totalOrders: number;
   pendingOrders: number;
   deliveredOrders: number;
+  cancelledOrders: number;
+  returnedOrders: number;
   activeCoupons: number;
   lowStockCount: number;
-  monthlyRevenue: Array<{ label: string; revenue: number; orders: number }>;
+  outOfStockCount: number;
+  newCustomers30d: number;
+  dailySales: AdminSalesPoint[];
+  weeklySales: AdminSalesPoint[];
+  monthlyRevenue: AdminSalesPoint[];
+  topProducts: AdminTopProduct[];
+  notifications: AdminNotification[];
   recentOrders: Order[];
 }
 

@@ -95,6 +95,7 @@ function mapPrismaUser(u: {
   phone: string;
   address: string;
   role: 'customer' | 'admin';
+  isBlocked: boolean;
   resetTokenHash: string | null;
   resetTokenExpiresAt: Date | null;
   createdAt: Date;
@@ -107,6 +108,7 @@ function mapPrismaUser(u: {
     phone: u.phone,
     address: u.address,
     role: u.role,
+    isBlocked: Boolean(u.isBlocked),
     resetTokenHash: u.resetTokenHash,
     resetTokenExpiresAt: u.resetTokenExpiresAt ? u.resetTokenExpiresAt.toISOString() : null,
     createdAt: u.createdAt.toISOString(),
@@ -396,6 +398,7 @@ class StoreService {
       phone: user.phone,
       address: user.address,
       role: user.role,
+      isBlocked: Boolean(user.isBlocked),
       createdAt: user.createdAt,
     };
   }
@@ -479,6 +482,7 @@ class StoreService {
             ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
             ...(patch.address !== undefined ? { address: patch.address } : {}),
             ...(patch.role !== undefined ? { role: patch.role } : {}),
+            ...(patch.isBlocked !== undefined ? { isBlocked: patch.isBlocked } : {}),
             ...(patch.resetTokenHash !== undefined
               ? { resetTokenHash: patch.resetTokenHash }
               : {}),

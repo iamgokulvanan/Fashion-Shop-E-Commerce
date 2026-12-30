@@ -1,4 +1,5 @@
 import type {
+  AdminCustomer,
   AdminDashboardStats,
   CartSummary,
   Category,
@@ -304,9 +305,23 @@ export const api = {
 
   // Admin
   getAdminDashboard: () => request<AdminDashboardStats>('/admin/dashboard'),
-  getAdminUsers: () => request<User[]>('/admin/customers'),
+  getAdminUsers: () => request<AdminCustomer[]>('/admin/customers'),
+  getAdminCustomerOrders: (userId: string) =>
+    request<{ customer: User; orders: Order[] }>(
+      `/admin/customers/${encodeURIComponent(userId)}/orders`
+    ),
+  toggleAdminCustomerBlocked: (userId: string, isBlocked: boolean) =>
+    request<User>(`/admin/customers/${encodeURIComponent(userId)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isBlocked }),
+    }),
   getAdminOrders: () => request<Order[]>('/admin/orders'),
   getAdminProducts: () => request<Product[]>('/admin/products'),
+  updateAdminProductStock: (productId: string, stock: number) =>
+    request<Product>(`/admin/products/${encodeURIComponent(productId)}/stock`, {
+      method: 'PATCH',
+      body: JSON.stringify({ stock }),
+    }),
   updateAdminOrderStatus: (orderId: string, status: OrderStatus) =>
     request<Order>(`/admin/orders/${encodeURIComponent(orderId)}/status`, {
       method: 'PUT',
@@ -314,6 +329,24 @@ export const api = {
     }),
   deleteAdminUser: (userId: string) =>
     request<null>(`/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+  downloadAdminReportCsv: async (type: 'orders' | 'inventory' | 'customers') => {
+    const headers = new Headers();
+    if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
+    const res = await fetch(`${API_BASE}/admin/reports/${type}`, {
+      credentials: 'include',
+      headers,
+    });
+    if (!res.ok) throw new ApiError('Failed to export report.', res.status);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fashionhub-${type}-report.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 
   // Newsletter
   subscribeNewsletter: (email: string) =>

@@ -27,6 +27,7 @@ export interface UserRecord {
   phone: string;
   address: string;
   role: UserRole;
+  isBlocked?: boolean;
   resetTokenHash?: string | null;
   resetTokenExpiresAt?: string | null;
   createdAt: string;
@@ -96,7 +97,8 @@ export type OrderStatus =
   | 'shipped'
   | 'out_for_delivery'
   | 'delivered'
-  | 'cancelled';
+  | 'cancelled'
+  | 'returned';
 
 export interface OrderItem {
   productId: string;

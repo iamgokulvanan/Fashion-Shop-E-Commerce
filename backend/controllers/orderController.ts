@@ -15,6 +15,7 @@ const ALLOWED_STATUSES: OrderStatus[] = [
   'out_for_delivery',
   'delivered',
   'cancelled',
+  'returned',
 ];
 
 export async function createOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -167,13 +168,18 @@ export async function updateOrderStatus(req: AuthenticatedRequest, res: Response
     return;
   }
 
-  if (status === 'cancelled' && order.orderStatus !== 'cancelled') {
+  if (
+    (status === 'cancelled' || status === 'returned') &&
+    order.orderStatus !== 'cancelled' &&
+    order.orderStatus !== 'returned'
+  ) {
     await storeService.restoreStockForOrder(order);
   }
 
   const updated = await storeService.updateOrder(order.id, {
     orderStatus: status,
     ...(status === 'delivered' && order.paymentMethod === 'cod' ? { paymentStatus: 'paid' } : {}),
+    ...(status === 'returned' && order.paymentStatus === 'paid' ? { paymentStatus: 'refunded' } : {}),
   });
   sendSuccess(res, 200, 'Order status updated.', updated);
 }
