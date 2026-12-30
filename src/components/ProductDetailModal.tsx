@@ -17,7 +17,7 @@ import {
   getDiscountPercent,
   getEffectivePrice,
 } from '../types';
-import { getColorHex, getColorVisualEffect } from '../utils/colorSwatch';
+import { getColorHex, resolveProductColorImage } from '../utils/colorSwatch';
 
 export function ProductDetailModal() {
   const {
@@ -138,35 +138,17 @@ export function ProductDetailModal() {
         ) : (
           <div className="p-5 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-7 sm:space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-              {/* Product Gallery with dynamic real-time color switching */}
-              <div className="relative aspect-[4/3.6] rounded-[16px] overflow-hidden bg-[#f4f2ef]">
-                {(() => {
-                  const colorFx = getColorVisualEffect(selectedColor, product.colors[0]);
-                  return (
-                    <>
-                      <img
-                        src={product.images[0]}
-                        alt={`${product.name} in ${selectedColor}`}
-                        referrerPolicy="no-referrer"
-                        style={{ filter: colorFx.filter }}
-                        className="w-full h-full object-cover object-center transition-all duration-300"
-                      />
-                      {colorFx.overlayColor && (
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-0 pointer-events-none transition-all duration-300"
-                          style={{
-                            backgroundColor: colorFx.overlayColor,
-                            opacity: colorFx.overlayOpacity,
-                            mixBlendMode: colorFx.blendMode,
-                          }}
-                        />
-                      )}
-                    </>
-                  );
-                })()}
+              {/* Product Gallery swapping real high-res garment-only color photos */}
+              <div className="relative aspect-[4/3.6] rounded-[16px] overflow-hidden bg-[#f5f2ef]">
+                <img
+                  key={resolveProductColorImage(product, selectedColor)}
+                  src={resolveProductColorImage(product, selectedColor)}
+                  alt={`${product.name} in ${selectedColor}`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-center transition-opacity duration-200"
+                />
                 {selectedColor && (
-                  <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 bg-white/90 backdrop-blur-sm text-[#191716] text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm">
+                  <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 bg-white/92 backdrop-blur-sm text-[#191716] text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm">
                     <span
                       className="w-3 h-3 rounded-full border border-stone-300"
                       style={{ backgroundColor: getColorHex(selectedColor) }}

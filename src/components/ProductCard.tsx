@@ -8,7 +8,7 @@ import {
   getDiscountPercent,
   getEffectivePrice,
 } from '../types';
-import { getColorHex, getColorVisualEffect } from '../utils/colorSwatch';
+import { getColorHex, resolveProductColorImage } from '../utils/colorSwatch';
 
 interface ProductCardProps {
   product: Product;
@@ -23,42 +23,29 @@ export function ProductCard({ product }: ProductCardProps) {
   const effectivePrice = getEffectivePrice(product);
   const discountPct = getDiscountPercent(product.price, product.discountPrice);
   const isGreenDiscount = discountPct >= 28;
-  const colorEffect = getColorVisualEffect(activeColor, product.colors[0]);
+  const displayImage = resolveProductColorImage(product, activeColor);
 
   return (
     <article className="group flex flex-col bg-white rounded-[14px] border border-stone-200/80 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-      {/* Product Image Surface with dynamic color tint preview */}
-      <div className="relative aspect-[4/3] bg-[#f4f2ef] overflow-hidden">
+      {/* Crisp High-Res Product Image Surface (only garment changes color, background untouched) */}
+      <div className="relative aspect-[4/3] bg-[#f5f2ef] overflow-hidden">
         <button
           type="button"
           onClick={() => openProduct(product.id)}
           className="w-full h-full block relative focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#b98a4b]"
           aria-label={`View details for ${product.name}`}
         >
-          {!imgFailed && product.images[0] ? (
-            <>
-              <img
-                src={product.images[0]}
-                alt={`${product.name} in ${activeColor || 'default color'}`}
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                style={{ filter: colorEffect.filter }}
-                className="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-all duration-300"
-              />
-              {colorEffect.overlayColor && (
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none transition-all duration-300"
-                  style={{
-                    backgroundColor: colorEffect.overlayColor,
-                    opacity: colorEffect.overlayOpacity,
-                    mixBlendMode: colorEffect.blendMode,
-                  }}
-                />
-              )}
-            </>
+          {!imgFailed && displayImage ? (
+            <img
+              key={displayImage}
+              src={displayImage}
+              alt={`${product.name} in ${activeColor || 'default color'}`}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
+            />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#f4ece2] to-[#ebe1d5] text-stone-500 gap-2 p-4">
               <ShoppingBag className="w-8 h-8" strokeWidth={1.5} />
@@ -121,7 +108,10 @@ export function ProductCard({ product }: ProductCardProps) {
                     title={color}
                     aria-label={`Select color ${color}`}
                     aria-pressed={selected}
-                    onClick={() => setActiveColor(color)}
+                    onClick={() => {
+                      setImgFailed(false);
+                      setActiveColor(color);
+                    }}
                     className={`w-4 h-4 rounded-full border transition-transform ${
                       selected
                         ? 'ring-2 ring-offset-1 ring-[#191716] scale-110 border-white'
