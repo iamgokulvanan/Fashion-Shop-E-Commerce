@@ -102,13 +102,15 @@ function HomeView() {
         )}
       </section>
 
-      <PromoBanners />
+      <div className="below-fold">
+        <PromoBanners />
+      </div>
 
       {/* New Arrivals 6-column row */}
       {!loadingCatalog && newArrivals.length > 0 && (
         <section
           aria-label="New arrivals"
-          className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-8"
+          className="below-fold max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-8"
         >
           <div className="flex items-center justify-between gap-4 mb-3.5">
             <h2 className="font-display text-[22px] sm:text-[26px] font-bold text-[#191716] tracking-tight">
@@ -172,7 +174,7 @@ function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-stone-200 safe-pb"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-stone-200 safe-pb shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
     >
       <div className="grid grid-cols-5 h-14 max-w-[600px] mx-auto">
         <button

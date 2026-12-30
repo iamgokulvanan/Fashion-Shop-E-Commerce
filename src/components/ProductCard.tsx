@@ -26,7 +26,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const displayImage = resolveProductColorImage(product, activeColor);
 
   return (
-    <article className="group flex flex-col bg-white rounded-[14px] border border-stone-200/80 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+    <article className="group flex flex-col bg-white rounded-[14px] border border-stone-200/80 overflow-hidden transition-shadow duration-200 hover:shadow-md contain-content">
       {/* Crisp High-Res Product Image Surface (only garment changes color, background untouched) */}
       <div className="relative aspect-[4/3] bg-[#f5f2ef] overflow-hidden">
         <button
@@ -72,7 +72,7 @@ export function ProductCard({ product }: ProductCardProps) {
               ? `Remove ${product.name} from wishlist`
               : `Add ${product.name} to wishlist`
           }
-          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/85 backdrop-blur-sm flex items-center justify-center text-[#191716] hover:bg-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b]"
+          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/95 shadow-sm flex items-center justify-center text-[#191716] hover:bg-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b98a4b]"
         >
           <Heart
             className="w-[16px] h-[16px]"

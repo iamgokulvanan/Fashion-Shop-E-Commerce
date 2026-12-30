@@ -82,6 +82,8 @@ export function HeroBanner() {
           <img
             src="/assets/fashionhub/hero-models.jpg"
             alt="Models wearing modern black overshirt, knit sweater, and sunglasses"
+            fetchPriority="high"
+            decoding="async"
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain object-bottom scale-[1.03] origin-bottom"
           />

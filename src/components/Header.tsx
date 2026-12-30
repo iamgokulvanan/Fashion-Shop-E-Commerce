@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Heart,
+  LayoutDashboard,
   Menu,
   Search,
   ShoppingCart,
@@ -8,6 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+
+const OWNER_ADMIN_EMAIL = 'iamgokulvanan@gmail.com';
 
 export function HangerLogo() {
   return (
@@ -54,6 +57,10 @@ export function Header() {
   } = useStore();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isOwnerAdmin =
+    Boolean(user) &&
+    user?.role === 'admin' &&
+    user?.email.toLowerCase() === OWNER_ADMIN_EMAIL;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,7 +125,7 @@ export function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur border-b border-stone-200/70">
+    <header className="sticky top-0 z-40 w-full bg-white border-b border-stone-200/80">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-[60px] sm:h-[62px] flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
         {/* Brand */}
         <button
@@ -224,6 +231,20 @@ export function Header() {
             )}
           </button>
 
+          {isOwnerAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setActivePage('admin');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#191716] hover:bg-[#2f2a27] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5 text-[#d4a562]" />
+              Admin
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
@@ -280,15 +301,16 @@ export function Header() {
               >
                 My Account
               </button>
-              {user.role === 'admin' && (
+              {isOwnerAdmin && (
                 <button
                   type="button"
                   onClick={() => {
                     setActivePage('admin');
                     setMobileMenuOpen(false);
                   }}
-                  className="flex-1 text-center px-3 py-2.5 rounded-full text-sm font-semibold bg-[#191716] text-white"
+                  className="flex-1 text-center px-3 py-2.5 rounded-full text-sm font-semibold bg-[#191716] text-white inline-flex items-center justify-center gap-1.5"
                 >
+                  <LayoutDashboard className="w-4 h-4 text-[#d4a562]" />
                   Admin
                 </button>
               )}

@@ -49,3 +49,8 @@
 .safe-pb {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
+
+.below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 360px;
+}
