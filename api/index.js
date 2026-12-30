@@ -22,7 +22,7 @@ var env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   cookieName: "fh_access_token",
   frontendUrl: (process.env.FRONTEND_URL || process.env.APP_URL || "").trim(),
-  adminEmail: (process.env.ADMIN_EMAIL || "").trim().toLowerCase(),
+  adminEmail: (process.env.ADMIN_EMAIL || "iamgokulvanan@gmail.com").trim().toLowerCase(),
   adminPasscode: (process.env.ADMIN_PASSCODE || "").trim(),
   cloudinary: {
     cloudName: (process.env.CLOUDINARY_CLOUD_NAME || "").trim(),
@@ -2224,6 +2224,10 @@ function requireRole(...allowedRoles) {
       sendError(res, 403, "You do not have permission to perform this action.");
       return;
     }
+    if (allowedRoles.includes("admin") && env.adminEmail && req.user.email.toLowerCase() !== env.adminEmail) {
+      sendError(res, 403, "Admin access is restricted to the authorized owner email only.");
+      return;
+    }
     next();
   };
 }
@@ -3029,10 +3033,10 @@ async function login(req, res) {
   try {
     const email = sanitizeString(req.body.email, 160).toLowerCase();
     const password = String(req.body.password || "");
-    if (env.adminPasscode && (!env.adminEmail || email === env.adminEmail)) {
+    if (env.adminPasscode && email === env.adminEmail) {
       const passcodeMatches = Buffer.byteLength(password) === Buffer.byteLength(env.adminPasscode) && crypto4.timingSafeEqual(Buffer.from(password), Buffer.from(env.adminPasscode));
       if (passcodeMatches) {
-        const targetEmail = env.adminEmail || email;
+        const targetEmail = env.adminEmail;
         let adminUser = await storeService.findUserByEmail(targetEmail);
         if (!adminUser) {
           const hash = await bcrypt.hash(env.adminPasscode, 10);
@@ -3067,6 +3071,13 @@ async function login(req, res) {
     if (user.isBlocked && user.role !== "admin") {
       sendError(res, 403, "Your account has been suspended by the store administrator.");
       return;
+    }
+    if (env.adminEmail && user.email.toLowerCase() === env.adminEmail && user.role !== "admin") {
+      const promoted = await storeService.updateUser(user.id, { role: "admin" });
+      if (promoted) user.role = promoted.role;
+    } else if (env.adminEmail && user.email.toLowerCase() !== env.adminEmail && user.role === "admin") {
+      const demoted = await storeService.updateUser(user.id, { role: "customer" });
+      if (demoted) user.role = demoted.role;
     }
     const publicUser = storeService.toPublicUser(user);
     const token = signAuthToken(publicUser);
@@ -3206,6 +3217,10 @@ async function setupInitialAdmin(req, res) {
     const name = sanitizeString(req.body.name, 100) || "Store Administrator";
     const email = sanitizeString(req.body.email, 160).toLowerCase();
     const password = String(req.body.password || "");
+    if (env.adminEmail && email !== env.adminEmail) {
+      sendError(res, 403, "Only the authorized store owner email can claim admin access.");
+      return;
+    }
     if (await storeService.findUserByEmail(email)) {
       sendError(res, 409, "An account with this email already exists. Choose a different admin email.");
       return;

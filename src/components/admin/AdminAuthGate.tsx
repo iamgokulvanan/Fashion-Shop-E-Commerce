@@ -3,6 +3,8 @@ import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-r
 import { useStore } from '../../context/StoreContext';
 import { api } from '../../services/api';
 
+const ALLOWED_ADMIN_EMAIL = 'iamgokulvanan@gmail.com';
+
 export function AdminAuthGate() {
   const { syncGuestDataAfterAuth, setActivePage, showToast, user, logout } = useStore();
   const [setupRequired, setSetupRequired] = useState(false);
@@ -30,9 +32,12 @@ export function AdminAuthGate() {
     setLoading(true);
     try {
       const res = await api.login(email.trim(), password);
-      if (res.data.user.role !== 'admin') {
+      if (
+        res.data.user.role !== 'admin' ||
+        res.data.user.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL
+      ) {
         await api.logout().catch(() => {});
-        setError('Access denied. This account does not have administrator privileges.');
+        setError('Access denied. Admin Dashboard is restricted to the authorized owner account only.');
         return;
       }
       await syncGuestDataAfterAuth(res.data.token, res.data.user);
@@ -47,6 +52,10 @@ export function AdminAuthGate() {
   const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (email.trim().toLowerCase() !== ALLOWED_ADMIN_EMAIL) {
+      setError('Only the authorized owner email can claim admin access.');
+      return;
+    }
     if (password.length < 8) {
       setError('Admin password must be at least 8 characters long.');
       return;

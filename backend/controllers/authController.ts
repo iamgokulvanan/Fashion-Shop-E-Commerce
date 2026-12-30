@@ -55,12 +55,12 @@ export async function login(req: Request, res: Response): Promise<void> {
     const email = sanitizeString(req.body.email, 160).toLowerCase();
     const password = String(req.body.password || '');
 
-    if (env.adminPasscode && (!env.adminEmail || email === env.adminEmail)) {
+    if (env.adminPasscode && email === env.adminEmail) {
       const passcodeMatches =
         Buffer.byteLength(password) === Buffer.byteLength(env.adminPasscode) &&
         crypto.timingSafeEqual(Buffer.from(password), Buffer.from(env.adminPasscode));
       if (passcodeMatches) {
-        const targetEmail = env.adminEmail || email;
+        const targetEmail = env.adminEmail;
         let adminUser = await storeService.findUserByEmail(targetEmail);
         if (!adminUser) {
           const hash = await bcrypt.hash(env.adminPasscode, 10);
@@ -98,6 +98,15 @@ export async function login(req: Request, res: Response): Promise<void> {
     if (user.isBlocked && user.role !== 'admin') {
       sendError(res, 403, 'Your account has been suspended by the store administrator.');
       return;
+    }
+
+    // Enforce single authorized admin email
+    if (env.adminEmail && user.email.toLowerCase() === env.adminEmail && user.role !== 'admin') {
+      const promoted = await storeService.updateUser(user.id, { role: 'admin' });
+      if (promoted) user.role = promoted.role;
+    } else if (env.adminEmail && user.email.toLowerCase() !== env.adminEmail && user.role === 'admin') {
+      const demoted = await storeService.updateUser(user.id, { role: 'customer' });
+      if (demoted) user.role = demoted.role;
     }
 
     const publicUser = storeService.toPublicUser(user);
@@ -261,6 +270,11 @@ export async function setupInitialAdmin(req: Request, res: Response): Promise<vo
     const name = sanitizeString(req.body.name, 100) || 'Store Administrator';
     const email = sanitizeString(req.body.email, 160).toLowerCase();
     const password = String(req.body.password || '');
+
+    if (env.adminEmail && email !== env.adminEmail) {
+      sendError(res, 403, 'Only the authorized store owner email can claim admin access.');
+      return;
+    }
 
     if (await storeService.findUserByEmail(email)) {
       sendError(res, 409, 'An account with this email already exists. Choose a different admin email.');

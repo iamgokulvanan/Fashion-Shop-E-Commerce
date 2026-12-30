@@ -41,6 +41,8 @@ import type {
 import { formatINR } from '../types';
 import { AdminAuthGate } from './admin/AdminAuthGate';
 
+const ALLOWED_ADMIN_EMAIL = 'iamgokulvanan@gmail.com';
+
 type AdminTab =
   | 'overview'
   | 'products'
@@ -176,8 +178,13 @@ export function AdminDashboard() {
   const [cUsageLimit, setCUsageLimit] = useState('');
   const [cExpiresAt, setCExpiresAt] = useState('');
 
+  const isAuthorizedAdmin =
+    Boolean(user) &&
+    user?.role === 'admin' &&
+    user?.email.toLowerCase() === ALLOWED_ADMIN_EMAIL;
+
   const loadAll = useCallback(async () => {
-    if (!user || user.role !== 'admin') return;
+    if (!isAuthorizedAdmin) return;
     setLoading(true);
     try {
       const [dashRes, prodRes, catRes, ordRes, cpnRes, usrRes] = await Promise.all([
@@ -280,7 +287,7 @@ export function AdminDashboard() {
     [customers, query]
   );
 
-  if (!user || user.role !== 'admin') {
+  if (!isAuthorizedAdmin || !user) {
     return <AdminAuthGate />;
   }
 

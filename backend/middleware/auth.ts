@@ -88,6 +88,14 @@ export function requireRole(...allowedRoles: UserRole[]) {
       sendError(res, 403, 'You do not have permission to perform this action.');
       return;
     }
+    if (
+      allowedRoles.includes('admin') &&
+      env.adminEmail &&
+      req.user.email.toLowerCase() !== env.adminEmail
+    ) {
+      sendError(res, 403, 'Admin access is restricted to the authorized owner email only.');
+      return;
+    }
     next();
   };
 }

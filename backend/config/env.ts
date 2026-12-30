@@ -15,7 +15,7 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   cookieName: 'fh_access_token',
   frontendUrl: (process.env.FRONTEND_URL || process.env.APP_URL || '').trim(),
-  adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
+  adminEmail: (process.env.ADMIN_EMAIL || 'iamgokulvanan@gmail.com').trim().toLowerCase(),
   adminPasscode: (process.env.ADMIN_PASSCODE || '').trim(),
   cloudinary: {
     cloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
